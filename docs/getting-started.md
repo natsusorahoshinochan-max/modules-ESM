@@ -74,4 +74,4 @@ uv sync --locked --extra providers
 | 筛选与整理 | [指标分析](../modules/metric_analysis/FORMAT.md)、[候选集合](../modules/collection/FORMAT.md)、[筛选](../modules/filtering/FORMAT.md) |
 | 格式转换 | [三维结构转换](../modules/structure_conversion/FORMAT.md) |
 
-用于流程演习与结构对比测试的真实样本结构位于 [真实比较样本](../tests/fixtures/real_comparisons/README.md)。
+结构比较使用的研究样本见[结构与叠合记录](research/real_comparisons/README.md)。
