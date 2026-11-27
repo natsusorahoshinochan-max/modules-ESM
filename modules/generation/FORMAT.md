@@ -32,9 +32,9 @@ The JSON entry contains `objects`, `batch: {completed,total,status}` and `tool: 
 
 The entry contains completed `objects`, optional `pending_sequence`, `batch: {completed,sequence_completed,total,status}` and `tool: {id,parameters,structure_parameters}`. Completed objects follow the generation shape above, with `sequence_stage` containing the exact successful sequence object and `generation.sequence_object` identifying it. Their native file is the actual structure phase output. Natural metrics remain attached to the phase that produced them.
 
-**Select generation stage** (`workbench.joint_to_esm3`) requires `stage: "sequence"` or `"structure"` and emits `workbench.esm3_generation`. Sequence selects completed first stages plus any pending accepted sequence; structure selects completed samples. No available result is an error. All source files and the source manifest remain included; no inference occurs.
+**Select generation stage** (`workbench.joint_to_esm3`) requires `stage: "sequence"` or `"structure"` and emits `workbench.esm3_generation`. Sequence selects completed first stages plus any pending accepted sequence; structure selects completed samples. No available result is an error. Each selected object carries its native score file and any structure file produced by that phase.
 
-**Extract generated structures** (`workbench.joint_structure`) reads the Adapter-produced ordinary structure file, without decoding native atom axes. Choose explicit `chain` and integer `start_number`. It produces `workbench.structure_set`, retaining the generated object ID, complete `source_object`, original files and `source_manifest`. `native_positions` maps each current sequence position and original correspondence to the chosen output chain/residue number. A noncanonical/multichain native sequence, missing Adapter structure, or incomplete correspondence fails explicitly. Use the structure module to view or export PDB/mmCIF.
+**Extract generated structures** (`workbench.joint_structure`) reads the Adapter-produced ordinary structure file, without decoding native atom axes. Choose explicit `chain` and integer `start_number`. It produces `workbench.structure_set`, retaining the generated object ID, structure-phase native scores and tool parameters. `native_positions` maps each current sequence position and original correspondence to the chosen output chain/residue number. Supplied secondary structure, SASA and annotations use the verified residue order in the output coordinate file. A noncanonical/multichain native sequence, missing Adapter structure, or incomplete correspondence fails explicitly. Use the structure module to view or export PDB/mmCIF.
 
 ## workbench.proteinmpnn_design
 
@@ -42,7 +42,7 @@ The entry contains `objects`, `tool: {id,parameters}` and `batch: {completed,tot
 
 - `chains`: every actual chain's complete native sequence, including fixed chains and supported X.
 - `positions`: ordered `{chain,author_number,insertion_code,tool_position}`; tool positions are one-based consecutive chain positions, preserving real numbering and insertion codes separately.
-- `backbone`: the explicit source object, with all source package files included. This is the input backbone, not a predicted structure of the new sequence.
+- `backbone`: the input backbone ID and its `structure: {file,format}` coordinate descriptor. Completed designs using the same file share the attachment.
 - `design`: actual `score`, `global_score`, per-chain `residue_nll`, `design_mask`, `coordinate_mask`, plus any returned `temperature`, `batch_index`, `recovery`, `tool_chain_order` and `sampling_probabilities`.
 - `tool: {parameters,actual_seed}`: effective controls and actual seed for that backbone.
 

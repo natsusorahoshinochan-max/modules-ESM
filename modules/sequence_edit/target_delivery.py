@@ -50,7 +50,7 @@ def document_from_tracks(tracks, positions=None, *, object_id=None):
         for row in rows[start - 1:end]:
             if label not in row['function_annotations']:
                 row['function_annotations'].append(label)
-    return _validate({'id': str(uuid4()), 'sequence': ''.join(residue or '_' for residue in sequence), 'positions': rows, 'random_operations': []})
+    return _validate({'id': str(uuid4()), 'sequence': ''.join(residue or '_' for residue in sequence), 'positions': rows})
 
 
 def prepared_tracks(document):
@@ -76,7 +76,7 @@ def protein_manifest(document):
             'positions': [{key: deepcopy(value) for key, value in row.items() if key in POSITION_METADATA} for row in document['positions']],
             'tracks': prepared_tracks(document),
             'target': {'file': 'target.cif', 'format': 'mmcif', 'chain': 'A'},
-            **{key: deepcopy(document[key]) for key in ('structures', 'sources') if document.get(key)}}
+            **({'structures': deepcopy(document['structures'])} if document.get('structures') else {})}
 
 
 def read_document(package):
@@ -89,7 +89,8 @@ def read_document(package):
         raise ValueError('Protein positions contain identity and correspondence only')
     document = document_from_tracks(manifest.get('tracks'), rows)
     document['id'] = manifest['id']
-    document.update({key: deepcopy(manifest[key]) for key in ('structures', 'sources') if key in manifest})
+    if 'structures' in manifest:
+        document['structures'] = deepcopy(manifest['structures'])
     target = manifest.get('target')
     if target is not None:
         if not isinstance(target, dict) or target.get('format') != 'mmcif' or not isinstance(target.get('file'), str):

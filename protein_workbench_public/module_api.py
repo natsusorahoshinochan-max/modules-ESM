@@ -110,6 +110,7 @@ class Node:
     parameters: dict[str, Any] = field(default_factory=dict)
     tools: Mapping[str, ToolSlot] = field(default_factory=dict)
     document_format: str | None = None
+    document_required: bool = False
 
 
 @dataclass(frozen=True)

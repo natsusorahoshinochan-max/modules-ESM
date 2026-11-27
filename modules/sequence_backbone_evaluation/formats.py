@@ -41,6 +41,9 @@ def mapped_sequences(objects, positions, bindings):
             index_key = 'tool_position' if source_chain is not None else 'sequence_index'
             if not isinstance(sequence, str) or len(source_rows) != len(sequence) or any(type(p.get(index_key)) is not int or p[index_key] != i for i, p in enumerate(source_rows, 1)):
                 raise ValueError('Selected source positions must cover every sequence residue in order')
+            ids = [row['id'] for row in source_rows if 'id' in row]
+            if ids and (len(ids) != len(source_rows) or any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids)):
+                raise ValueError('Selected source position IDs must be complete and unique')
             source_actual, source_labels = [], set()
             for row in source_rows:
                 label = row.get('label_position')
@@ -51,7 +54,7 @@ def mapped_sequences(objects, positions, bindings):
                     if label_key in source_labels:
                         raise ValueError('Selected source has repeated label correspondence')
                     source_labels.add(label_key)
-                mapping_keys = set(row) - {index_key, 'label_position'}
+                mapping_keys = set(row) - {index_key, 'label_position', 'id'}
                 if source_chain is not None or mapping_keys:
                     if mapping_keys != {'chain', 'author_number', 'insertion_code'}:
                         raise ValueError('Selected source has incomplete real residue correspondence')
@@ -100,19 +103,22 @@ def read_evaluations(package):
         raise ValueError('Sequence objects require unique nonempty identities')
     if not isinstance(evaluations, list) or not evaluations:
         raise ValueError('Evaluation package requires evaluation records')
-    found = False
+    seen = set()
     for e in evaluations:
         if not isinstance(e, dict):
             raise ValueError('Evaluation record must be an object')
         if e.get('origin') != 'independent_sequence_backbone':
             continue
-        found = True
+        identity = e.get('id')
+        if not isinstance(identity, str) or not identity or identity in seen:
+            raise ValueError('Each evaluation needs a distinct identity')
+        seen.add(identity)
         if not isinstance(e.get('object_ids'), list) or not e['object_ids'] or any(i not in identities for i in e['object_ids']):
             raise ValueError('Evaluation must identify its supplied sequence objects')
-        reference, manifest = e.get('reference', {}), e.get('reference_manifest', {})
+        reference = e.get('reference', {})
         structure = reference.get('structure', {})
-        if not isinstance(reference.get('id'), str) or not reference['id'] or structure.get('file') not in package.files or structure.get('format') not in ('pdb', 'mmcif') or manifest.get('file') not in package.files or not isinstance(manifest.get('files'), dict) or any(key not in package.files for key in manifest['files'].values()):
-            raise ValueError('Evaluation reference requires its complete original file package')
+        if not isinstance(reference.get('id'), str) or not reference['id'] or structure.get('file') not in package.files or structure.get('format') not in ('pdb', 'mmcif'):
+            raise ValueError('Evaluation reference requires its structure file')
         if e.get('method') != 'ProteinMPNN score_only' or e.get('unit') != 'negative log likelihood (natural logarithm)' or type(e.get('actual_seed')) is not int or not 0 <= e['actual_seed'] <= 2**32 - 1 or not isinstance(e.get('parameters'), dict):
             raise ValueError('Evaluation requires actual method, NLL unit, parameters and seed')
         positions = e.get('positions')
@@ -145,6 +151,6 @@ def read_evaluations(package):
         for sample in samples:
             if sample.get('region_mask') != expected_mask or type(sample.get('region_nll')) not in (float, int) or not math.isfinite(sample['region_nll']):
                 raise ValueError('Evaluation requires finite region NLL and its complete region mask')
-    if not found:
+    if not seen:
         raise ValueError('No independent sequence/backbone evaluation records')
     return document

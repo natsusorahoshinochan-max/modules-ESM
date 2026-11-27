@@ -8,7 +8,7 @@ Write structure output completely inside `runtime.workdir`, close it before retu
 
 ## Batches and continuation
 
-Use the sequence action's explicit **Batch FASTA import** option for multiple records. Each record becomes one sequence object in the input package. The single-sequence mode continues to reject multiple FASTA records.
+Use the sequence import node’s **Batch FASTA import** option for multiple records. Each record becomes one sequence object in the input package. The single-sequence mode continues to reject multiple FASTA records.
 
 Open a run in **Runs** to view its node diagnostics and result packages. Failed or cancelled batches show their accepted partial results. Use **Continue … with original inputs and parameters** on the selected node to resume that run. The node reads its last accepted package through `Call.previous.outputs`, interprets its own continuation content, copies accepted files into the new work directory, skips completed objects and returns one cumulative package. Its private progress is accepted together with the files. Even a fully completed outcome carries its completed count so a cancellation arriving during handoff can continue without recalculating accepted objects.
 
@@ -27,13 +27,3 @@ Configure existing Python executable, model directory, ESMC 6B directory and dev
 ## SimpleFold
 
 Separate module `modules.simplefold:module` provides `workbench.simplefold.local` for this slot; see [SimpleFold tool documentation](../simplefold/TOOL.md).
-
-## Executable verification
-
-Copy `sample/local-verification.json` outside the repository and replace its paths with existing resources. From the installed application environment run:
-
-```bash
-python -m modules.folding.verify /path/to/config.json --output /path/to/new/verification-storage
-```
-
-Run this verification command directly without nesting another lock; the Adapter handles resource mutual exclusion itself. The command performs actual sequence upload, public selection/injection, inference, package encoding, storage commit and independent structure-file parsing. A remote configuration selects `workbench.esmfold2.remote`, provides module settings with a previously configured token and removes seed. Do not include credentials in validation records.

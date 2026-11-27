@@ -27,9 +27,4 @@
 
 验证所需的模型服务也须由该命令启动，并留在它的进程组内。检查脚本可启动服务、执行客户端请求后退出；入口会结束残留服务，等待模型进程全部退出后交还资源。服务不得 daemonize、调用 `setsid` 脱离进程组，或使用此入口之外已经驻留的模型服务。
 
-按 Ctrl+C 或向入口发送 SIGINT、SIGTERM、SIGHUP 可取消等待或运行。运行取消、命令失败或正常结束都会清理整个进程组；进程收到 SIGTERM 一秒后仍未退出时发送 SIGKILL，确认进程退出后才释放锁。取消返回 `128 + 信号编号`，命令无法启动返回 `126` 并报告原因。请保留入口进程至清理结束，避免用 SIGKILL 强制终止入口。该入口使用 POSIX 文件锁与 `ps`，适用于 macOS、Linux；验证机制本身的测试无需加载模型。
-
-各工具锁持有方式分工如下，避免重复嵌套同一把锁：
-
-- **内部自持资源锁（直接运行节点、Adapter 或对应模块 `verify` 命令，不要再套用 `model_validation` 外壳）**：[ESMFold2](../modules/folding/TOOL.md)、[SimpleFold（结构预测与既有几何评价）](../modules/simplefold/TOOL.md)、[ESM3](../modules/esm3/TOOL.md)、[ProteinMPNN](../modules/proteinmpnn/TOOL.md)。
-- **外层显式加锁（通过上述 `model_validation` 入口运行模块验证命令）**：[ESMC](../modules/esmc/TOOL.md)。
+按 Ctrl+C 或向入口发送 SIGINT、SIGTERM、SIGHUP 可取消等待或运行。运行取消、命令失败或正常结束都会清理整个进程组；进程收到 SIGTERM 一秒后仍未退出时发送 SIGKILL，确认进程退出后才释放锁。取消返回 `128 + 信号编号`，命令无法启动返回 `126` 并报告原因。请保留入口进程至清理结束，避免用 SIGKILL 强制终止入口。该入口使用 POSIX 文件锁与 `ps`，适用于 macOS、Linux。

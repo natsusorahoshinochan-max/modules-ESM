@@ -26,10 +26,17 @@ def read_sequences(package):
     """Read explicit sequence objects, rejecting incomplete supplied correspondence."""
     with package.open(package.entry) as stream:
         document = json.load(stream)
-    if not isinstance(document, dict) or set(document) != {'objects'} or not isinstance(document['objects'], list) or not document['objects']:
+    if not isinstance(document, dict) or set(document) != {'objects'}:
+        raise ValueError('Sequence input requires a nonempty sequence object batch')
+    return validate_sequence_objects(document['objects'])
+
+
+def validate_sequence_objects(objects):
+    """Validate the shared object representation, including embedded sequence inputs."""
+    if not isinstance(objects, list) or not objects:
         raise ValueError('Sequence input requires a nonempty sequence object batch')
     identities = set()
-    for source in document['objects']:
+    for source in objects:
         if not isinstance(source, dict) or set(source) - {'id', 'sequence', 'label', 'source', 'positions'}:
             raise ValueError('Sequence format accepts a protein sequence only; unsupported components or conditions')
         sequence = source.get('sequence')
@@ -73,4 +80,4 @@ def read_sequences(package):
             identifiers = [row['id'] for row in positions if 'id' in row]
             if identifiers and (len(identifiers) != len(positions) or len(set(identifiers)) != len(identifiers)):
                 raise ValueError('Position ids must be unique and cover the complete sequence')
-    return document['objects']
+    return objects

@@ -1,6 +1,5 @@
 const messages = {
 "source_suffix": {"zh-CN": " · 来源 {n}", "en": " · Source {n}"},
-"analysis_suffix": {"zh-CN": " · 分析来源 {n}", "en": " · Analysis source {n}"},
 "evaluation": {"zh-CN": "评价", "en": "Evaluation"},
 
   "label_78": {
@@ -21,8 +20,8 @@ const messages = {
   }
 ,
   "evaluation_input": {
-    "zh-CN": "评价输入 {0}{1} · {2} · {3}{4}",
-    "en": "Evaluation input {0}{1} · {2} · {3}{4}"
+    "zh-CN": "评价输入 {0}{1} · {2} · {3}",
+    "en": "Evaluation input {0}{1} · {2} · {3}"
   },
   "reference": {
     "zh-CN": "参考对象",
@@ -165,10 +164,8 @@ export const runtime={react:19}
 export function register({ React, i18n }) {
   const t = i18n.translator(messages);
  const h=React.createElement
- const metrics=['workbench.metric_analysis','workbench.proteinmpnn_design','workbench.esm3_generation','workbench.structure_confidence','workbench.comparison','workbench.solubility','workbench.prediction','workbench.sequence_backbone_evaluation','workbench.collection']
- const candidates=['workbench.sequence','workbench.structure_set','workbench.proteinmpnn_design','workbench.collection',...metrics.filter(format=>format!=='workbench.metric_analysis')]
  const methodText=value=>typeof value==='string'?value:Object.entries(value??{}).filter(([key])=>['name','method','id','tmtools','algorithm','scope','parameters','actual_seed','statistic'].includes(key)).map(([key,value])=>`${key}: ${typeof value==='object'?JSON.stringify(value):value}`).join('; ')
- const contextText=c=>t("evaluation_input", {"0": (c.context?.input??c.evaluation.input)+1, "1": c.context?.source===undefined?'':t('source_suffix',{n:c.context.source+1}), "2": c.context?.format??t('evaluation'), "3": c.context?.entry??'', "4": c.context?.analysis_source===undefined?'':t('analysis_suffix',{n:c.context.analysis_source+1})})
+ const contextText=c=>t("evaluation_input", {"0": (c.context?.input??c.evaluation.input)+1, "1": c.context?.source===undefined?'':t('source_suffix',{n:c.context.source+1}), "2": c.context?.format??t('evaluation'), "3": c.context?.entry??''})
  const referenceText=c=>c.reference_display?[c.reference_display.label??c.reference_display.name??t("reference"),c.reference_display.file,c.reference_display.format].filter(Boolean).join(' · '):(c.reference?t("reference"):t("no_reference"))
  const choiceLabel=c=>`${c.metric} · ${referenceText(c)} · ${typeof c.method==='string'?c.method:c.method?.name??c.method?.method??''}${c.sample==null?'':t("candidate")+(c.sample+1)}`
  function EvaluationRule({evaluation,onSelect,label,disabled,rows}) {
@@ -210,10 +207,10 @@ export function register({ React, i18n }) {
   const signature=JSON.stringify(inputs)
   React.useEffect(()=>{epoch.current++;abort.current?.abort();setRows([]);setError('');setBusy(false);return()=>{epoch.current++;abort.current?.abort()}},[signature])
   function change(next){epoch.current++;abort.current?.abort();setBusy(false);onChange(next)}
-  async function invoke(name) {
+  async function readScores() {
    const current=++epoch.current;abort.current?.abort();abort.current=new AbortController();setBusy(true);setError('')
    try {
-    const response=await host.preview(name,inputs,name.endsWith('inspect')?{}:parameters,{signal:abort.current.signal})
+    const response=await host.preview('workbench.filter.inspect',inputs,{},{signal:abort.current.signal})
     try{if(current===epoch.current){setRows(response.data.candidates)}}
     finally{await host.cancelPreview(response.id)}
    }catch(error){if(current===epoch.current)setError(error.message)}finally{if(current===epoch.current)setBusy(false)}
@@ -230,7 +227,7 @@ export function register({ React, i18n }) {
    })]
   }
   return h('section',{'aria-label':t("filter_parameters")},
-   h('button',{disabled:busy,onClick:()=>invoke('workbench.filter.inspect')},t("read_scores")),
+   h('button',{disabled:busy,onClick:readScores},t("read_scores")),
    error&&h('p',{role:'alert'},error),
 
    h('fieldset',null,h('legend',null,t("conditions")),

@@ -1,4 +1,4 @@
-"""One explicit-input implementation for canvas and temporary filtering."""
+"""Read explicitly connected scores and filter candidates on the canvas."""
 import math
 import operator
 from pathlib import Path
@@ -6,13 +6,9 @@ from pathlib import Path
 from protein_workbench_public.module_api import InputPort, Interaction, InteractionResult, Module, Node, Outcome, OutputPort
 from modules.metric_analysis import FORMATS as METRICS, read_metric_choices
 from modules.collection.api import collect
-from modules.collection.formats import FORMAT, SourcePackage, read_collection, read_candidates, read_document
+from modules.collection.formats import FORMAT, SourcePackage, object_identity, read_collection, read_candidates, read_document
 
 CANDIDATES = ('workbench.sequence', 'workbench.structure_set', *(format for format in METRICS if format != 'workbench.metric_analysis'), FORMAT)
-
-def _identity(obj):
-    return ('joint', tuple(member['id'] for member in obj['members'])) if 'members' in obj else ('object', obj['id'])
-
 
 def _describe_choice(package, choice, index, source=None):
     context = {'input':index, 'format':package.format, 'entry':package.entry}
@@ -29,23 +25,8 @@ def _describe_choice(package, choice, index, source=None):
             key = descriptor.get('file')
             if descriptor.get('format') not in ('pdb','mmcif') or not isinstance(key, str):
                 raise ValueError('Reference has no declared PDB or mmCIF file')
-            selector, seen = choice['selector'], set()
-            while package.format == 'workbench.metric_analysis':
-                entry = package.file_key(package.entry) if isinstance(package, SourcePackage) else package.entry
-                if entry in seen:
-                    raise ValueError('Selected analysis source contains a cycle')
-                seen.add(entry)
-                if not isinstance(selector, dict) or selector.get('origin') != 'analysis' or type(selector.get('analysis')) is not int or selector['analysis'] < 0:
-                    raise ValueError('Reference access requires the exact selected analysis record')
-                document = read_document(package)
-                analysis = document['analyses'][selector['analysis']]
-                source_index = analysis['source']
-                if type(source_index) is not int or source_index < 0:
-                    raise ValueError('Reference access requires an explicit analysis source')
-                if 'analysis_source' not in context:
-                    context['analysis_source'] = source_index
-                package = SourcePackage(package, document['sources'][source_index])
-                selector = analysis['selection']
+            if 'files' in choice:
+                key = choice['files'][key]
             if key not in package.files:
                 raise ValueError('Reference file is not declared in its actual evaluation source')
             access = {'input':index, 'key':package.file_key(key) if isinstance(package, SourcePackage) else key}
@@ -63,7 +44,7 @@ def _metrics(packages, describe=False):
             chosen = [(i,source) for i,source in enumerate(sources) if source['format'] in METRICS]
             for source_index,source in chosen:
                 for choice in read_metric_choices(SourcePackage(package,source)):
-                    result.append(dict(_describe_choice(SourcePackage(package,source),choice,index,source_index) if describe else choice, input=index, source=source_index))
+                    result.append(dict(_describe_choice(SourcePackage(package,source),choice,index,source_index) if describe else choice, input=index, source=source['id']))
         else:
             document = read_document(package)
             if document.get('objects') == []:
@@ -88,7 +69,11 @@ def _number(candidate, selection, choices):
         if len(bound) != 1:
             raise ValueError('Required evaluation is missing or ambiguous for '+candidate['object'].get('label', 'candidate'))
         exact = bound[0]
-        found = [c for c in choices if _selection(c) == exact and _identity(c['object']) == _identity(candidate['object'])]
+        if isinstance(exact, dict) and exact.get('selector', {}).get('origin') == 'generation' and 'source' not in exact:
+            matches = [c for c in choices if 'source' not in c and c['selector'] == exact['selector']]
+            if len(matches) > 1:
+                raise ValueError('Connected predictions have indistinguishable object, tool and entry keys')
+        found = [c for c in choices if _selection(c) == exact and object_identity(c['object']) == object_identity(candidate['object'])]
     else:
         allowed = {'metric','method','reference','reference_mode','region','origin','sample'}
         provided_reference = selection.get('reference_mode') == 'provided_evaluations'
@@ -96,7 +81,7 @@ def _number(candidate, selection, choices):
         if (set(selection) - allowed or not {'metric','method','region'} <= set(selection)
                 or not (explicit_reference or (provided_reference and 'reference' not in selection))):
             raise ValueError('Choose metric, actual method and original region, and either reference or reference_mode: provided_evaluations')
-        found = [c for c in choices if _identity(c['object']) == _identity(candidate['object']) and c['metric'] == selection['metric']
+        found = [c for c in choices if object_identity(c['object']) == object_identity(candidate['object']) and c['metric'] == selection['metric']
             and c['source_method'] == selection['method'] and (provided_reference or c['reference'] == selection['reference']) and c['source_region'] == selection['region']
             and ('origin' not in selection or c['selector']['origin'] == selection['origin']) and ('sample' not in selection or c.get('sample') == selection['sample'])]
     if len(found) != 1:
@@ -145,10 +130,6 @@ def select(call, runtime):
     return [row[0] for row in (accepted if limit is None else accepted[:limit])]
 
 
-def temporary(call, runtime):
-    return InteractionResult(data={'selected':[{key:row[key] for key in ('input','item')} for row in select(call,runtime)]})
-
-
 def inspect(call, runtime):
     candidates = read_candidates(call.inputs.get('candidates', ()))
     choices = _metrics(call.inputs.get('evaluations', ()), describe=True)
@@ -157,7 +138,7 @@ def inspect(call, runtime):
             'reference':m['reference'],'reference_display':m['reference_display'],'reference_access':m['reference_access'],
             'context':m['context'],'region':m['source_region'],'unit':m.get('unit'),'meaning':m.get('meaning'),
             'sample':m.get('sample'),'unavailable':m.get('unavailable') or ('Positional values require explicit analysis' if m.get('positions') is not None else None)}
-            for m in choices if _identity(m['object']) == _identity(c['object'])]} for i,c in enumerate(candidates)]})
+            for m in choices if object_identity(m['object']) == object_identity(c['object'])]} for i,c in enumerate(candidates)]})
 
 
 def execute(call, runtime):
@@ -175,4 +156,4 @@ def module():
     parameters = {'type':'object','properties':{'conditions':{'type':'array'},'sort':{'type':'object'},'limit':{'type':'integer','minimum':0}}}
     return Module('workbench.filtering',{'zh-CN': '筛选与排序', 'en': 'Filter and sort'},ui=str(Path(__file__).with_name('ui.js')),
         nodes=(Node('workbench.filter',{'zh-CN': '筛选', 'en': 'Filter'},execute,inputs=inputs,outputs={'collection':OutputPort(FORMAT, name={'zh-CN': '候选集合', 'en': 'Candidates'})},parameters=parameters),),
-        interactions=(Interaction('workbench.filter',temporary,inputs=inputs,parameters=parameters),Interaction('workbench.filter.inspect',inspect,inputs=inputs)))
+        interactions=(Interaction('workbench.filter.inspect',inspect,inputs=inputs),))

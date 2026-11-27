@@ -39,16 +39,3 @@ with unrequested arrays set to `None`. Arrays are finite floating point values;
 missing requested arrays and invalid position axes fail. The node owns encoding
 and completed output files. An Adapter owns its client/model resources and closes
 them on success or error. Cancellation is checked between sequence requests.
-
-Real checks use the machine-wide entry from [local models](../../docs/local-models.md):
-
-```bash
-.venv/bin/python -m protein_workbench_public.model_validation -- \
-  .venv/bin/python -m modules.esmc.verify /private/path/esmc-config.json \
-  --output /private/path/esmc-verification
-```
-
-The private JSON configuration contains `sequence`, `tool`, `parameters`, and the
-module `settings` object above. Verification requests both actual arrays, commits
-them through the public run, reopens storage and reads numeric pages. Use a private
-output directory because module settings persist there.

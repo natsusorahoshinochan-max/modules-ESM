@@ -3,6 +3,9 @@ import json
 import math
 from shutil import copyfileobj
 from pathlib import Path
+from uuid import uuid4
+
+from modules.structure_io.attachments import object_file_keys
 
 from protein_workbench_public.module_api import Delivery, InputPort, Interaction, InteractionResult, Module, Node, Outcome, OutputPort
 from .formats import finite, positions
@@ -72,16 +75,17 @@ def read_metric_choices(package, selected=None):
         from .formats import read_analysis
         saved = read_analysis(package)
         result = []
-        for index, analysis in enumerate(saved['analyses']):
+        for analysis in saved['analyses']:
             obj = analysis['object']
             identity = {'objects':[member['id'] for member in obj['members']]} if 'members' in obj else {'object':obj['id']}
             for statistic in ('mean','minimum','maximum','count'):
                 common = {'object':obj,'reference':analysis['reference'],'source_region':analysis['region'],
+                    'files': analysis['files'],
                     'source_method':{'method':analysis['method'],'statistic':statistic,
                         'source_method':analysis['source_method'],'source_region':analysis['source_region'],'source_selection':analysis['selection']},
                     'unit':'count' if statistic=='count' else analysis['unit'],
                     'meaning':f"Existing analysis {statistic}: {analysis['meaning']}"}
-                _add_choice(result, common, {**identity,'origin':'analysis','analysis':index,'metric':analysis['metric']+'.'+statistic},selected,
+                _add_choice(result, common, {**identity,'origin':'analysis','analysis':analysis['id'],'metric':analysis['metric']+'.'+statistic},selected,
                     lambda analysis=analysis,statistic=statistic:{'input_values':[analysis['statistics'][statistic]]})
         return result
     if package.format == 'workbench.proteinmpnn_design':
@@ -109,7 +113,7 @@ def read_metric_choices(package, selected=None):
                 if not isinstance(descriptor, dict):
                     raise ValueError('Comparison metric requires its numeric descriptor')
                 return {'unit': descriptor.get('unit'), 'meaning': descriptor.get('normalization') or descriptor.get('scope'), 'input_values': [descriptor.get('value')]}
-            _add_choice(result, common, {'object': subject['id'], 'origin': 'comparison', 'metric': metric}, selected, resolve)
+            _add_choice(result, common, {'object': subject['id'], 'origin': 'comparison', 'comparison': document['id'], 'metric': metric}, selected, resolve)
         if not result and selected is None:
             raise ValueError('Comparison contains no existing numeric metrics')
         return result
@@ -153,7 +157,7 @@ def read_metric_choices(package, selected=None):
                 _add_choice(result, common | {'meaning': 'Source whole-prediction pTM' if metric == 'ptm' else 'Source prediction local confidence'},
                     {'object': obj['id'], 'origin': 'generation', 'metric': metric}, selected, resolve)
     for index, evaluation in enumerate(document.get('evaluations', [])):
-        if selected is not None and (type(selected.get('evaluation')) is not int or selected['evaluation'] != index):
+        if selected is not None and selected.get('evaluation') != evaluation['id']:
             continue
         if not isinstance(evaluation, dict) or 'reference' not in evaluation or 'region' not in evaluation:
             raise ValueError('Metric evaluation requires explicit attribution and original region')
@@ -163,7 +167,7 @@ def read_metric_choices(package, selected=None):
         obj = matches[0]
         if package.format == 'workbench.structure_confidence' and (evaluation.get('origin') != 'independent_existing_geometry' or evaluation['reference'] is not None):
             raise ValueError('Confidence requires its independent existing-geometry attribution')
-        common = {'object': obj, 'reference': evaluation['reference'], 'source_region': evaluation['region'], 'source_method': evaluation.get('method')}
+        common = {'evaluation_number': index + 1, 'object': obj, 'reference': evaluation['reference'], 'source_region': evaluation['region'], 'source_method': evaluation.get('method')}
         for metric, descriptor in evaluation.get('values', {}).items():
             def resolve():
                 if not isinstance(descriptor, dict):
@@ -173,7 +177,7 @@ def read_metric_choices(package, selected=None):
                     raise ValueError('Confidence scalar requires an existing finite fraction (0–1)')
                 return {'unit': descriptor.get('unit'), 'meaning': descriptor.get('meaning'), 'input_values': [number]}
             metadata = {'unit': descriptor.get('unit'), 'meaning': descriptor.get('meaning')} if isinstance(descriptor, dict) else {}
-            _add_choice(result, common | metadata, {'object': obj['id'], 'origin': 'evaluation', 'evaluation': index, 'metric': metric}, selected, resolve)
+            _add_choice(result, common | metadata, {'object': obj['id'], 'origin': 'evaluation', 'evaluation': evaluation['id'], 'metric': metric}, selected, resolve)
         if 'per_position' in evaluation:
             def resolve():
                 descriptor = evaluation['per_position']
@@ -191,7 +195,7 @@ def read_metric_choices(package, selected=None):
                 return {'unit': descriptor.get('unit'), 'meaning': descriptor.get('meaning'), 'input_values': values, 'positions': axis}
             descriptor = evaluation['per_position']
             metadata = {'unit': descriptor.get('unit'), 'meaning': descriptor.get('meaning')} if isinstance(descriptor, dict) else {}
-            _add_choice(result, common | metadata, {'object': obj['id'], 'origin': 'evaluation', 'evaluation': index, 'metric': 'plddt'}, selected, resolve)
+            _add_choice(result, common | metadata, {'object': obj['id'], 'origin': 'evaluation', 'evaluation': evaluation['id'], 'metric': 'plddt'}, selected, resolve)
     if not result and selected is None:
         raise ValueError('Input contains no supported existing metrics')
     return result
@@ -204,7 +208,7 @@ def analyze(call, runtime):
     selections = call.parameters.get('selections')
     if not isinstance(selections, list) or not selections:
         raise ValueError('Choose existing object, reference, method and metric explicitly')
-    analyses = []
+    analyses, files, retained = [], {}, {}
     for selection in selections:
         if not isinstance(selection, dict) or type(selection.get('input')) is not int or not 0 <= selection['input'] < len(packages):
             raise ValueError('Select an explicitly supplied metric input')
@@ -235,26 +239,34 @@ def analyze(call, runtime):
                 raise ValueError('Selected region lacks valid existing backbone coordinates for its values')
         if not values or not all(finite(v) for v in values) or not isinstance(choice['unit'], str) or not choice['unit'] or not isinstance(choice['source_method'], (str, dict)) or not choice['source_method'] or not isinstance(choice['meaning'], str) or not choice['meaning']:
             raise ValueError('Selected metric requires finite existing values, actual method, unit and meaning')
-        analyses.append({k: v for k, v in choice.items() if k not in ('selector', 'valid_positions')} | {
-            'source': selection['input'], 'selection': choice['selector'], 'region': axis if axis is not None else choice.get('metric_region', choice['source_region']),
+        package = packages[selection['input']]
+        keys = set()
+        for obj in [*choice['object'].get('members', [choice['object']]), choice.get('reference')]:
+            if obj is not None:
+                keys.update(object_file_keys(obj))
+                if 'backbone' in obj:
+                    keys.update(object_file_keys(obj['backbone']))
+        mapping = {}
+        for key in sorted(keys):
+            if runtime.cancelled:
+                return Outcome(status='cancelled')
+            actual = choice['files'][key] if 'files' in choice else key
+            identity = (package.id, actual)
+            if identity not in retained:
+                target = f'files/{len(retained)}'
+                path = runtime.workdir / target
+                path.parent.mkdir(exist_ok=True)
+                with package.open(actual) as reader, path.open('wb') as writer:
+                    copyfileobj(reader, writer)
+                files[target] = target
+                retained[identity] = target
+            mapping[key] = retained[identity]
+        analyses.append({k: v for k, v in choice.items() if k not in ('selector', 'valid_positions', 'files', 'evaluation_number')} | {
+            'id': uuid4().hex, 'files': mapping, 'selection': choice['selector'], 'region': axis if axis is not None else choice.get('metric_region', choice['source_region']),
             'positions': axis, 'input_values': values,
             'method': 'arithmetic mean, minimum, maximum of existing values',
             'statistics': {'count': len(values), 'mean': math.fsum(values) / len(values), 'minimum': min(values), 'maximum': max(values)}})
-    files, sources = {}, []
-    for index, package in enumerate(packages):
-        mapping = {}
-        for offset, key in enumerate(package.files):
-            if runtime.cancelled:
-                return Outcome(status='cancelled')
-            target = f'sources/{index}/{offset}'
-            path = runtime.workdir / target
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with package.open(key) as reader, path.open('wb') as writer:
-                copyfileobj(reader, writer)
-            files[target] = target
-            mapping[key] = target
-        sources.append({'format': package.format, 'entry': package.entry, 'files': mapping})
-    (runtime.workdir / 'manifest.json').write_text(json.dumps({'sources': sources, 'analyses': analyses}, allow_nan=False))
+    (runtime.workdir / 'manifest.json').write_text(json.dumps({'analyses': analyses}, allow_nan=False))
     files['manifest.json'] = 'manifest.json'
     if runtime.cancelled:
         return Outcome(status='cancelled')
@@ -273,6 +285,7 @@ def inspect_metrics(call, runtime):
                 object_labels[identity] = f'Object {len(object_labels) + 1}'
             reference = choice['reference']
             display.append({'selector': {'input': index, **choice['selector']},
+                'evaluation_number': choice.get('evaluation_number'),
                 'object_label': choice['object'].get('label') or object_labels[identity],
                 'reference_label': (reference.get('label') or {'zh-CN': '所选参考', 'en': 'Selected reference'}) if isinstance(reference, dict) else 'No reference',
                 'source_region': choice['source_region'], 'source_method': choice['source_method'],

@@ -53,9 +53,9 @@ in the explicit `metrics` port package list), the complete selector returned by
 use these concrete source-specific fields:
 
 - Evaluation scalars and independent confidence: `object`, `origin: "evaluation"`,
-  `evaluation` (array index), `metric`.
-- Natural prediction confidence: `object`, `origin: "generation"`, `metric`.
-- Comparison: `object` (subject), `origin: "comparison"`, `metric`; the reference
+  `evaluation` (assigned evaluation ID), `metric`.
+- Natural prediction confidence: `object`, `origin: "generation"`, `entry` (the assigned result entry key), actual `tool` and `metric`.
+- Comparison: `object` (subject), `origin: "comparison"`, `comparison` (assigned comparison ID), `metric`; the reference
   comes from the explicitly chosen comparison package.
 - Sequence/backbone: `objects` (the complete original `object_ids` list),
   `origin: "sequence_backbone"`, `evaluation`, `sample`, `metric`.
@@ -77,15 +77,10 @@ released after display data is read.
 
 ## Result: workbench.metric_analysis
 
-The JSON entry contains `sources` and ordered `analyses`. Each analysis must
-retain the evaluated object, selected metric and values, applicable reference,
-position mapping, and files needed to read the result independently. Each source
-records its `format`, entry key, and a file map from retained source keys to keys
-in the analysis package.
+The JSON entry contains ordered `analyses`. Each analysis contains:
 
-Each analysis contains:
-
-- `source`: index into `sources`; `selection`: the exact source selector.
+- `id` identifies the saved statistic record. `selection` identifies the source metric.
+- `files` maps the object and reference's declared attachment keys to this package's files. Repeated analyses retain only their own attachments; reading a reference uses its record's map directly.
 - `object`: original object description, or `{members, label}` for the complete
   explicitly evaluated sequence/backbone context. `members` retains the actual
   original sequence objects. `reference` retains the evaluation reference or null.
@@ -97,8 +92,7 @@ Each analysis contains:
 - `method: "arithmetic mean, minimum, maximum of existing values"` and
   `statistics: {count, mean, minimum, maximum}`. Mean/minimum/maximum retain the
   source metric's unit; count is the number of selected existing values.
-- Backbone analyses additionally retain explicit `sample` and original sequence,
-  coordinate/design/region masks in `context`.
+- Independent evaluations retain their effective tool settings in `context`. Backbone analyses also retain `sample`, the actual sequence-to-reference bindings, tool positions, seed and coordinate/design/region masks.
 
 `modules.metric_analysis.formats.read_analysis(package)` is a standard-library
 standalone consumer. It reads declared result/source files through the public
@@ -138,10 +132,10 @@ checks the selected scalar's required original sample and mask correspondence an
 never attributes the design score to a chain extracted from that sample.
 
 Saved analysis statistics use selector origin `analysis`, the exact `analysis`
-array index, and metric `<original metric>.<statistic>`. Each choice retains the
+record ID, and metric `<original metric>.<statistic>`. Each choice retains the
 original object/context and reference. Its region is the explicitly analyzed
 region; `source_method` records the actual analysis method/statistic and separately
-preserves the original method, source region and selection. Count uses count units;
+preserves the original method and source region. Count uses count units;
 mean/minimum/maximum retain original units. Multiple analyses of an object remain
 separate choices. To filter them, bind the original candidate package to
 `candidates` and this saved analysis package to `evaluations`.

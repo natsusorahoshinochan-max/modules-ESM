@@ -326,9 +326,9 @@ const messages = {
     "zh-CN": "模块管理",
     "en": "Modules"
   },
-  "more_imports": {
-    "zh-CN": "更多导入",
-    "en": "More imports"
+  "module_actions": {
+    "zh-CN": "模块操作",
+    "en": "Module actions"
   },
   "delete_project": {
     "zh-CN": "删除项目",
@@ -390,9 +390,9 @@ const messages = {
     "zh-CN": "关闭模块管理",
     "en": "Close modules"
   },
-  "close_import": {
-    "zh-CN": "关闭导入",
-    "en": "Close import"
+  "close_action": {
+    "zh-CN": "关闭操作",
+    "en": "Close action"
   },
   "loading_input_files": {
     "zh-CN": "正在载入输入文件…",
@@ -613,7 +613,7 @@ export default function App() {
   const [focusRequest,setFocusRequest]=useState<{id:string;token:number}>()
   const [projectMenu, setProjectMenu] = useState(false)
   const [modulesOpen, setModulesOpen] = useState(false)
-  const [importAction, setImportAction] = useState('')
+  const [moduleAction, setModuleAction] = useState('')
   const [resultRun, setResultRun] = useState('')
   const [resultCall, setResultCall] = useState('')
   const [useTarget, setUseTarget] = useState('')
@@ -1336,7 +1336,7 @@ export default function App() {
   const canvasCatalog={...catalog,nodes:[...catalog.nodes,...(['host.map','host.repeat'].map(id=>({id,name:id==='host.map'?t("for_each"):t("repeat"),module_id:'host',inputs:{},outputs:{},parameters:{}})))]}
   const WorkspaceEditor = workspace?.editor.component
   return <div className="workbench workbench-fullscreen"><div className="workbench-base" inert={!!workspace}>
-    <header><div className="project-menu-anchor"><button className="project-trigger" aria-expanded={projectMenu} onClick={()=>setProjectMenu(!projectMenu)}>{project?.name??t("project")} ▾</button>{projectMenu&&<div className="project-menu"><button onClick={()=>{setManagementOpen(true);setProjectMenu(false)}}>{t("new_open")}</button><button disabled={!project||locked||saving} onClick={()=>{setProjectMenu(false);void copyProject().catch(fail)}}>{t("duplicate_project")}</button><button onClick={()=>{setModulesOpen(true);setProjectMenu(false)}}>{t("modules")}</button><details><summary>{t("more_imports")}</summary>{extensions.actions?.map(action=><button key={action.id} onClick={()=>{setImportAction(action.id);setProjectMenu(false)}}>{text(action.name)}</button>)}</details><button disabled={!project||project.tutorial||locked||saving} onClick={()=>{setProjectMenu(false);void deleteProject()}}>{t("delete_project")}</button></div>}</div>
+    <header><div className="project-menu-anchor"><button className="project-trigger" aria-expanded={projectMenu} onClick={()=>setProjectMenu(!projectMenu)}>{project?.name??t("project")} ▾</button>{projectMenu&&<div className="project-menu"><button onClick={()=>{setManagementOpen(true);setProjectMenu(false)}}>{t("new_open")}</button><button disabled={!project||locked||saving} onClick={()=>{setProjectMenu(false);void copyProject().catch(fail)}}>{t("duplicate_project")}</button><button onClick={()=>{setModulesOpen(true);setProjectMenu(false)}}>{t("modules")}</button>{!!extensions.actions?.length&&<details><summary>{t("module_actions")}</summary>{extensions.actions?.map(action=><button key={action.id} onClick={()=>{setModuleAction(action.id);setProjectMenu(false)}}>{text(action.name)}</button>)}</details>}<button disabled={!project||project.tutorial||locked||saving} onClick={()=>{setProjectMenu(false);void deleteProject()}}>{t("delete_project")}</button></div>}</div>
     {dirty&&<span className="unsaved-dot" title={t("unsaved")} aria-label={t("unsaved")}/>}<div className="header-spacer"/><LanguagePicker/>
     <button aria-label={t("undo")} title={t("undo")} disabled={locked||!undoStack.current.length} onClick={()=>restoreHistory()}>↶</button><button aria-label={t("redo")} title={t("redo")} disabled={locked||!redoStack.current.length} onClick={()=>restoreHistory(true)}>↷</button>
     <button aria-expanded={resultsOpen} onClick={()=>setResultsOpen(!resultsOpen)}>{t("results")}</button><button disabled={!project||locked||saving||waitingForTeachingInputs} onClick={()=>save().catch(fail)}>{saving?t("saving"):t("save")}</button><button className="primary" disabled={!project||locked||saving||waitingForTeachingInputs} onClick={()=>run().catch(fail)}>{t("run_3")}</button>{running&&<button disabled={submittingRun.current||!cancellableRuns.length} onClick={()=>void cancelRun()}>{t("stop")}</button>}</header>
@@ -1344,7 +1344,7 @@ export default function App() {
     {notice&&<p role="status">{notice}</p>}
     {managementOpen&&<aside className="workbench-management" aria-label={t("project")}><div className="panel-heading"><h2>{t("project")}</h2><button aria-label={t("close_projects")} onClick={()=>setManagementOpen(false)}>×</button></div><button disabled={projectBusy} onClick={()=>{void openTutorial().then(()=>setManagementOpen(false)).catch(fail)}}>{t("open_example")}</button><form onSubmit={e=>{e.preventDefault();void createProject().then(()=>setManagementOpen(false)).catch(fail)}}><label>{t("project_name")}<input value={projectName} onChange={e=>setProjectName(e.target.value)}/></label><button disabled={projectBusy}>{t("create")}</button></form><ul>{projects.map(item=><li key={item.id}><button disabled={projectBusy} onClick={()=>open(item.id).then(()=>setManagementOpen(false)).catch(fail)}>{item.name}</button></li>)}</ul></aside>}
     {modulesOpen&&<aside className="workbench-management" aria-label={t("modules")}><div className="panel-heading"><h2>{t("modules")}</h2><button aria-label={t("close_modules")} onClick={()=>setModulesOpen(false)}>×</button></div><ModuleManagement modules={catalog.modules} disabled={locked} refresh={refresh} invalidateRefresh={invalidateRefresh} fail={fail}/></aside>}
-    {importAction&&<aside className="workbench-management"><div className="panel-heading"><h2>{text(extensions.actions?.find(action=>action.id===importAction)?.name)}</h2><button aria-label={t("close_import")} onClick={()=>setImportAction('')}>×</button></div>{extensions.actions?.filter(action=>action.id===importAction).map(action=><ExtensionBoundary key={action.id}><action.component host={host}/></ExtensionBoundary>)}</aside>}
+    {moduleAction&&<aside className="workbench-management"><div className="panel-heading"><h2>{text(extensions.actions?.find(action=>action.id===moduleAction)?.name)}</h2><button aria-label={t("close_action")} onClick={()=>setModuleAction('')}>×</button></div>{extensions.actions?.filter(action=>action.id===moduleAction).map(action=><ExtensionBoundary key={action.id}><action.component host={host}/></ExtensionBoundary>)}</aside>}
     <main>{waitingForTeachingInputs&&<p role="status">{t("loading_input_files")}</p>}{project&&<>
         <section key={projectSession.current} className="canvas" aria-label={t("node_canvas")} ref={canvas}>
           <nav hidden={!scopePath.length} className="scope-navigation" aria-label={t("subflow_navigation")}><button onClick={()=>navigateScope([])} disabled={!scopePath.length}>{t("canvas")}</button>{scopePath.map((id,index)=><button key={id} disabled={index===scopePath.length-1} onClick={()=>navigateScope(scopePath.slice(0,index+1))}>{index+1}: {declarationFor(flowAt(project.flow,scopePath.slice(0,index))?.nodes.find(node=>node.id===id),catalog)?.name??id}</button>)}</nav>

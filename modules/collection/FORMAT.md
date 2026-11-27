@@ -46,31 +46,25 @@ Joint items retain the complete original `members`. Scientific object identities
 are unchanged. `selected` contains the invocation's input/item positions for
 explanation; independent consumers use `items` and its source maps.
 
-Each source has an independently allocated ordinary `id`, original `format`,
-original `entry`, `files` mapping kept original keys to package keys, and `roles`
-(`candidate` and/or `evaluation`). Only files needed by retained items, their
-delivered evaluations, and referenced materials are copied into the collection
-package; resolve original object and source-manifest references through that
-source's `files` map.
+Each `sources` record belongs to one object (`owner`), or to the ordered list of
+member IDs for a joint context. Its assigned `id` identifies that complete record
+through subsequent splits and merges. Its `format` identifies how to read the
+scientific fields in its entry. The file map translates entry/attachment keys
+into this collection's keys. The entry contains the object's scientific data,
+matching evaluation records and references. Batch-wide reports and unselected
+records are omitted. A comparison includes both structures and its overlay.
+A saved statistic includes the files declared by that analysis record.
 
-### Attachment requirements
+Selecting A retains its evaluations and any shared reference it uses. An empty
+selection has empty `items` and `sources` and only the collection manifest file.
+Splitting retains complete object records. Merging reunited records preserves
+their identities and file maps, including identically named files from distinct
+sources. Explicitly repeated candidate items keep their positions.
 
-- Selecting A keeps its required files, matched evaluations, and references, including a reference shared with B. Records and files used only by B are omitted.
-- An empty selection delivers only the manifest. Both `items` and `sources` are empty arrays.
-
-Splitting, selecting and filtering preserve source identities. Merging packages
-with the same source identity combines their retained file maps and evaluation
-records. Each object resolves its files through its own source map, including
-files that share a name across different sources. Different source identities remain
-distinct even if their files happen to have the same contents. No content digest,
-input-equivalence lookup or scientific identity rewrite is used. Source maps are
-flattened during assembly; consumers do not need earlier collection packages.
-
-`modules.collection.formats.read_collection(package)` and `SourcePackage(package,
-source)` are optional standard-library public readers. `SourcePackage` offers the
-original file keys through read-only `open`, resolving each through the explicit
-file map. Adopted collections remain usable after source deletion and producer
-uninstall. Consumers can instead implement the file contract independently.
+`modules.collection.formats.read_collection(package)` reads the manifest and
+`SourcePackage(package, source)` opens an individual record's entry and
+attachments by its own keys. Adopted collections remain usable after source
+deletion and producer uninstall.
 
 ## Explicit structure and sequence extraction
 
@@ -78,7 +72,7 @@ Structure extraction requires a complete PDB/mmCIF descriptor for each selected
 object and exactly one conformation in each file. The extracted package must contain the selected object's complete coordinate file
 and the atom view generated from it. Water, ligands and other components stay in
 that file. The output keeps the object's identity, optional label, sequence and
-residue correspondence. Its file map must list only files needed to read the
+residue correspondence, and any explicitly mapped secondary structure, SASA and annotations. For a native generated structure, sequence and tracks use the checked coordinate-file residue order. Its file map must list only files needed to read the
 extracted structure. A native
 sequence-only or joint context without one complete structure cannot be extracted
 as a structure. Extraction never treats input coordinate conditions as a generated

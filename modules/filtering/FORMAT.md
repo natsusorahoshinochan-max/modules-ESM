@@ -40,15 +40,11 @@ The result panel displays node outputs. Filtering is configured on the canvas.
 It returns `candidates: [{input, item, label, choices}]`. Each choice contains an
 opaque `evaluation` selection, plus descriptive `metric`, `method`, `reference`,
 `region`, `sample`, `unit`, `meaning` and optional `unavailable`. Interfaces maintain
-these selections internally; users select descriptive options. Inspection also supplies
-`context` (evaluation input, optional collection source, source format/entry and
-optional analysis source ordinal), `reference_display` (provided name/label and
-structure file/format), and `reference_access` (`input` and exact package `key`, or
-an `unavailable` reason). Access resolves original keys through the recorded
-collection and saved-analysis source maps; matching filenames are never used to
-infer an association. Repeated saved analyses follow each selected analysis record
-and its explicit source map within the current self-contained package. A cyclic
-source declaration reports unavailable access with its reason.
+these selections internally; users select descriptive options. Inspection also supplies `context` (evaluation input, optional collection
+record ordinal and format/entry), `reference_display` (provided name/label
+and structure file/format), and `reference_access` (input and package file key
+or an unavailability reason). A saved analysis maps the reference descriptor
+directly to its attachment. Collection records use their own file maps.
 
 Node controls show that explicit input/source context, actual
 reference file, region, method details and parameters. For saved statistics,
@@ -74,7 +70,7 @@ Each `evaluation` may use exact inspection bindings:
 `{bindings: [{candidate: {input, item}, evaluation: <choice.evaluation>}]}`.
 There must be exactly one binding and one applicable value for every candidate.
 The inspection value identifies the explicit evaluation input and complete
-source selector; a collection evaluation also identifies its archived source.
+record selector. A comparison, evaluation or analysis selector carries the assigned record ID. Natural prediction scores carry the assigned prediction entry key and actual tool. Duplicate direct predictions with indistinguishable selectors are ambiguous. A collection selection also identifies the retained record by its ID.
 The meaning mode uses `{metric, method, reference, region}` to select that exact
 semantic context across candidates, with optional `origin` and `sample`.
 Alternatively, replace `reference` with `reference_mode: "provided_evaluations"`.
@@ -97,6 +93,6 @@ parameters; only files needed by retained items, their evaluations and reference
 are bundled, per the collection attachment contract (including empty results). The
 collection module owns splitting, merging, object selection and conversion to
 complete structure or sequence packages. A subsequent filter accepts the collection
-on candidate and evaluation ports; archived sources with declared metric formats
+on candidate and evaluation ports; retained records with declared metric formats
 provide the existing values. Repeated or ambiguous evaluation records require
 exact bindings.

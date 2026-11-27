@@ -55,7 +55,10 @@ def prepare_group(app, flow, project_id, modules, *, boundary=None):
         if not isinstance(instance.get("parameters", {}), dict) or not isinstance(instance.get("inputs", {}), dict) or not isinstance(instance.get("tool_parameters", {}), dict):
             raise HostError(f"Invalid parameters or inputs for node {identifier}")
         _check_tools(instance, selected[identifier][1], tools, identifier)
-        _document(app, instance.get('document'), selected[identifier][1], project_id)
+        node = selected[identifier][1]
+        if node.document_required and instance.get('document') is None:
+            raise HostError(f'Confirm the editor document for node {identifier} before running')
+        _document(app, instance.get('document'), node, project_id)
     connections = set()
     for edge in edges:
         try:

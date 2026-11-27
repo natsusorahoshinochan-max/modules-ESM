@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from protein_workbench_public.module_api import Delivery, InputPort, Module, Node, Outcome, OutputPort, ToolSlot
 from modules.structure_io import parse
+from modules.structure_io.attachments import selected_structure_manifest
 from .contract import SLOT, ConfidenceRequest, ConfidenceResult
 
 
@@ -22,6 +23,25 @@ def positions_for(content, encoding):
     if not positions or len({tuple(p.values()) for p in positions}) != len(positions):
         raise ValueError('Confidence requires nonempty unique actual residue positions')
     return positions
+
+
+def _selected_input(package, document, obj, folder, runtime, *, keep_positions):
+    output, keys = selected_structure_manifest(document, obj, keep_positions=keep_positions)
+    files = {}
+    for index, key in enumerate(sorted(keys)):
+        destination = folder / f'input-{index}'
+        with package.open(key) as reader, destination.open('wb') as writer:
+            copyfileobj(reader, writer)
+        files[key] = str(destination.relative_to(runtime.workdir))
+    return output, files
+
+
+def _delivery(format_name, output, folder, files, runtime):
+    entry = f'confidence-{uuid4().hex}.json'
+    manifest = folder / entry
+    manifest.write_text(json.dumps(output, allow_nan=False))
+    files[entry] = str(manifest.relative_to(runtime.workdir))
+    return Delivery(format_name, entry, files)
 
 
 def execute(call, runtime):
@@ -56,12 +76,7 @@ def execute(call, runtime):
         raise ValueError('Region must select unique actual chain, author_number and insertion_code positions')
     folder = runtime.workdir / uuid4().hex
     folder.mkdir()
-    files = {}
-    for index, key in enumerate(source.files):
-        destination = folder / f'input-{index}'
-        with source.open(key) as reader, destination.open('wb') as writer:
-            copyfileobj(reader, writer)
-        files[key] = str(destination.relative_to(runtime.workdir))
+    output, files = _selected_input(source, document, obj, folder, runtime, keep_positions=True)
     result = call.tools['evaluator'](ConfidenceRequest(str(runtime.workdir / files[description['file']]), description['format'], tuple(deepcopy(positions))), deepcopy(call.tool_parameters.get('evaluator', {})), runtime)
     if runtime.cancelled:
         return Outcome(status='cancelled')
@@ -74,15 +89,12 @@ def execute(call, runtime):
     score_key = 'confidence-' + uuid4().hex + '.json'
     (folder / score_key).write_text(json.dumps({'positions': chosen, 'plddt': values}, allow_nan=False))
     files[score_key] = str((folder / score_key).relative_to(runtime.workdir))
-    output = deepcopy(document)
-    output['evaluations'] = [*output.get('evaluations', []), {'object_id': obj['id'], 'reference': None, 'region': region,
+    output['evaluations'] = [*output.get('evaluations', []), {'id': uuid4().hex, 'object_id': obj['id'], 'reference': None, 'region': region,
         'method': result.method, 'tool': call.tool_choices['evaluator'], 'parameters': deepcopy(call.tool_parameters.get('evaluator', {})), 'origin': 'independent_existing_geometry', 'context': deepcopy(result.context),
         'values': {'mean_plddt': {'value': sum(values) / len(values), 'unit': 'fraction (0–1)', 'meaning': 'Mean predicted local confidence over the selected actual residues'}},
         'per_position': {'file': score_key, 'unit': 'fraction (0–1)', 'meaning': 'Model-predicted local confidence at the given structure coordinates'}}]
     output['confidence_tool'] = {'id': call.tool_choices['evaluator'], 'parameters': deepcopy(call.tool_parameters.get('evaluator', {}))}
-    (folder / 'manifest.json').write_text(json.dumps(output, allow_nan=False))
-    files['manifest.json'] = str((folder / 'manifest.json').relative_to(runtime.workdir))
-    return Outcome(outputs={'evaluation': [Delivery('workbench.structure_confidence', 'manifest.json', files)]})
+    return Outcome(outputs={'evaluation': [_delivery('workbench.structure_confidence', output, folder, files, runtime)]})
 
 
 def prepare(call, runtime):
@@ -99,21 +111,14 @@ def prepare(call, runtime):
         positions = positions_for(reader.read(), obj['structure']['format'])
     folder = runtime.workdir / uuid4().hex
     folder.mkdir()
-    files = {}
-    for index, key in enumerate(source.files):
-        destination = folder / f'input-{index}'
-        with source.open(key) as reader, destination.open('wb') as writer:
-            copyfileobj(reader, writer)
-        files[key] = str(destination.relative_to(runtime.workdir))
+    output, files = _selected_input(source, document, obj, folder, runtime, keep_positions=False)
     key = 'positions-' + uuid4().hex + '.json'
     (folder / key).write_text(json.dumps(positions))
     files[key] = str((folder / key).relative_to(runtime.workdir))
-    document['confidence_positions'] = {obj['id']: key}
-    (folder / 'manifest.json').write_text(json.dumps(document, allow_nan=False))
-    files['manifest.json'] = str((folder / 'manifest.json').relative_to(runtime.workdir))
+    output['confidence_positions'] = {obj['id']: key}
     if runtime.cancelled:
         return Outcome(status='cancelled')
-    return Outcome(outputs={'prepared': [Delivery('workbench.confidence_input', 'manifest.json', files)]})
+    return Outcome(outputs={'prepared': [_delivery('workbench.confidence_input', output, folder, files, runtime)]})
 
 
 def module():

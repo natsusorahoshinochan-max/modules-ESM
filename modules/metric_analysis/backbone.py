@@ -15,9 +15,6 @@ def _resolve_backbone(evaluation, package, members, identities, sample, metric):
     reference = evaluation.get('reference', {})
     if not isinstance(reference, dict) or not reference.get('id') or reference.get('structure', {}).get('file') not in package.files:
         raise ValueError('Backbone metric requires its complete original reference structure')
-    manifest = evaluation.get('reference_manifest', {})
-    if not isinstance(manifest, dict) or manifest.get('file') not in package.files or not isinstance(manifest.get('files'), dict) or any(key not in package.files for key in manifest['files'].values()):
-        raise ValueError('Backbone metric requires its complete original reference file map')
     raw_axis = evaluation.get('positions')
     if not isinstance(raw_axis, list) or not raw_axis:
         raise ValueError('Backbone metric requires complete actual position correspondence')
@@ -113,12 +110,13 @@ def backbone_choices(document, package, selected=None):
         if not isinstance(samples, list) or not samples:
             raise ValueError('Backbone metric requires explicitly selected existing samples')
         for sample_index, sample in enumerate(samples):
-            common = {'object': {'members': members, 'label': 'Joint sequence context: ' + ', '.join(obj.get('label') or f'Sequence {i+1}' for i, obj in enumerate(members))},
+            common = {'evaluation_number': index + 1, 'object': {'members': members, 'label': 'Joint sequence context: ' + ', '.join(obj.get('label') or f'Sequence {i+1}' for i, obj in enumerate(members))},
                 'reference': evaluation.get('reference'), 'source_method': evaluation.get('method'), 'source_region': evaluation.get('region'),
                 'unit': evaluation.get('unit'), 'sample': sample_index,
-                'context': {name: sample.get(name) if isinstance(sample, dict) else None for name in ('chains', 'coordinate_mask', 'design_mask', 'region_mask')}}
+                'context': {**{name: evaluation[name] for name in ('tool', 'parameters', 'actual_seed', 'bindings', 'positions')},
+                            **{name: sample.get(name) if isinstance(sample, dict) else None for name in ('chains', 'coordinate_mask', 'design_mask', 'region_mask')}}}
             for metric in ('score', 'global_score', 'region_nll', 'residue_nll'):
-                selector = {'objects': identities, 'origin': 'sequence_backbone', 'evaluation': index, 'sample': sample_index, 'metric': metric}
+                selector = {'objects': identities, 'origin': 'sequence_backbone', 'evaluation': evaluation['id'], 'sample': sample_index, 'metric': metric}
                 _add_choice(result, common | {'meaning': _MEANINGS[metric]}, selector, selected, lambda: _resolve_backbone(evaluation, package, members, identities, sample, metric))
     if not result and selected is None:
         raise ValueError('Input contains no existing sequence/backbone metrics')

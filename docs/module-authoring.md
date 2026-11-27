@@ -197,7 +197,7 @@ workbench_note_consumer:module
 
 ## 独立编辑成果与端口名称
 
-`Node.document_format` 声明编辑成果格式。模块使用 `context.update({document:{interaction,output}})` 接收一次已预览的成果，载体将包 ID 保存为流程节点的 `document`，保留输入绑定和连线。执行入口通过 `Call.document` 读取该包；没有成果时为 `None`。工作区重开通过 `context.document` 读取。模块决定如何输出该内容；选择新输入及编辑算法由模块处理。项目复制同时复制成果文件并更新引用。
+`Node.document_format` 声明编辑成果格式。模块使用 `context.update({document:{interaction,output}})` 接收一次已预览的成果，载体将包 ID 保存为流程节点的 `document`，保留输入绑定和连线。需要先确认编辑成果才能运行的节点声明 `document_required=True`，载体在连通组启动前检查。执行入口通过 `Call.document` 读取成果包；允许无成果运行的节点可收到 `None`。工作区重开通过 `context.document` 读取。模块决定如何输出该内容；选择新输入及编辑算法由模块处理。项目复制同时复制成果文件并更新引用。
 
 `InputPort.name` 和 `OutputPort.name` 提供可选的用户可读名称，画布优先显示该名称；连线继续使用端口标识。格式兼容性只按 `accepts`/`format` 判断。
 

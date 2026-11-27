@@ -99,17 +99,3 @@ controls repeated stochastic decoding evaluations, with exact batch divisibility
 Exceptions fail the request. No retry or task change is added by this local tool.
 The caller owns batch organization and continuation. Tools honor runtime
 cancellation and return only completed values/files; the caller encodes Delivery.
-
-## Representative verification
-
-Create a JSON configuration containing `structure` (existing coordinate path),
-`format`, actual `model` number (default 1), `settings`, and optional `parameters`.
-Run through the application, import, Adapter, persistence and result reader:
-
-```bash
-.venv/bin/python -m modules.proteinmpnn.verify configuration.json --output /absolute/new-verification-data
-```
-
-This prints per-chain lengths, actual seeds, position counts and natural
-scores read back from persisted package files. Choose a new output directory for
-a distinct verification. Original research files remain unchanged.

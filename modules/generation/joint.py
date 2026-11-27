@@ -116,23 +116,54 @@ def convert_stage(call, runtime):
     if not objects:
         raise ValueError('The selected stage has no accepted successful results')
     files = {}
-    # Preserve all real native files and the source manifest under a distinct key.
-    for key in source.files:
-        destination = uuid4().hex
-        with source.open(key) as reader, (runtime.workdir / destination).open('wb') as writer:
-            shutil.copyfileobj(reader, writer)
-        files[key] = destination
+    objects = [{k: v for k, v in obj.items() if k != 'sequence_stage'} for obj in objects]
+    for obj in objects:
+        for field in ('native', 'structure'):
+            if field not in obj:
+                continue
+            key = obj[field]['file']
+            if key not in files:
+                destination = runtime.workdir / uuid4().hex
+                with source.open(key) as reader, destination.open('wb') as writer:
+                    shutil.copyfileobj(reader, writer)
+                files[key] = destination.name
     manifest = 'stage-' + uuid4().hex + '.json'
     converted = {'objects': objects, 'batch': {'completed': len(objects), 'total': document['batch']['total'], 'status': document['batch']['status']},
-                 'tool': document['tool'], 'source_manifest': {'file': source.entry, 'format': FORMAT}, 'stage': call.parameters['stage']}
+                 'tool': document['tool'], 'stage': call.parameters['stage']}
     (runtime.workdir / manifest).write_text(json.dumps(converted, allow_nan=False))
     files[manifest] = manifest
     return Outcome(outputs={'generated': [Delivery('workbench.esm3_generation', manifest, files)]})
 
 
+def generated_structure_fields(obj, structure, *, chain_name=None, start=None):
+    """Map native track order to the actual generated coordinate file."""
+    import gemmi
+    from modules.structure_io import structure_track_fields
+    if obj.get('coordinate_role') != 'generated_structure':
+        raise ValueError('A converted structure must be a generated coordinate result')
+    sequence, positions = obj['sequence'], obj['positions']
+    if not isinstance(sequence, str) or not sequence or any(letter not in 'ACDEFGHIKLMNPQRSTVWY' for letter in sequence):
+        raise ValueError('Coordinate conversion supports only a canonical single chain')
+    if len(structure) != 1 or len(structure[0]) != 1 or len(structure[0][0]) != len(sequence) or len(positions) != len(sequence):
+        raise ValueError('Generated structure and position correspondence must cover the complete sequence')
+    chain = structure[0][0]
+    if chain_name is not None:
+        chain.name = chain_name
+    rows, mapping = [], []
+    for index, (letter, residue, source) in enumerate(zip(sequence, chain, positions, strict=True), 1):
+        if gemmi.find_tabulated_residue(residue.name).one_letter_code != letter or not len(residue) or source.get('sequence_index') != index:
+            raise ValueError('Generated structure must match every sequence residue and its position')
+        if start is not None:
+            residue.seqid = gemmi.SeqId(start + index - 1, ' ')
+        row = {'model': structure[0].num, 'chain': chain.name, 'author_number': residue.seqid.num,
+               'insertion_code': residue.seqid.icode.strip(), 'residue_name': residue.name}
+        rows.append({**row, 'sequence_index': index})
+        mapping.append({'sequence_index': index, 'original_position': source, 'position': row})
+    return structure_track_fields({**obj, 'positions': rows, 'native_positions': mapping})
+
+
 def convert_structure(call, runtime):
     """Use an adapter-delivered file and explicitly assign output numbering."""
-    import gemmi
     from modules.structure_io import atoms, encode, parse
     if set(call.parameters) != {'chain', 'start_number'}:
         raise ValueError('Choose chain and start_number for the generated coordinate representation')
@@ -149,40 +180,27 @@ def convert_structure(call, runtime):
     for obj in sources:
         if runtime.cancelled:
             return Outcome(status='cancelled')
-        sequence, positions = obj['sequence'], obj['positions']
-        if not isinstance(sequence, str) or not sequence or any(letter not in 'ACDEFGHIKLMNPQRSTVWY' for letter in sequence):
-            raise ValueError('Coordinate conversion supports only a canonical single chain')
         reference = obj.get('structure')
-        if obj.get('coordinate_role') != 'generated_structure' or not isinstance(reference, dict):
+        if not isinstance(reference, dict):
             raise ValueError('Generation tool did not provide a complete structure file; a target position may have no finite atoms')
         with package.open(reference['file']) as stream:
             structure = parse(stream.read(), reference['format'])
-        if len(structure) != 1 or len(structure[0]) != 1 or len(structure[0][0]) != len(sequence) or len(positions) != len(sequence):
-            raise ValueError('Generated structure and position correspondence must cover the complete sequence')
-        chain = structure[0][0]
-        chain.name = chain_name
-        mapping = []
-        for index, (letter, residue) in enumerate(zip(sequence, chain, strict=True)):
-            if gemmi.find_tabulated_residue(residue.name).one_letter_code != letter or not len(residue):
-                raise ValueError('Generated structure must match every sequence residue')
-            residue.seqid = gemmi.SeqId(start + index, ' ')
-            mapping.append({'sequence_index': index + 1, 'original_position': deepcopy(positions[index]),
-                'position': {'model': 1, 'chain': chain_name, 'author_number': start + index, 'insertion_code': '', 'residue_name': residue.name}})
+        fields = generated_structure_fields(obj, structure, chain_name=chain_name, start=start)
         key, view = uuid4().hex + '.cif', uuid4().hex + '.atoms.json'
         content = encode(structure, 'mmcif')
         (runtime.workdir / key).write_bytes(content)
         (runtime.workdir / view).write_text(json.dumps(atoms(parse(content, 'mmcif')), allow_nan=False))
         files.update({key: key, view: view})
-        objects.append({'id': obj['id'], 'sequence': sequence, 'structure': {'file': key, 'format': 'mmcif'}, 'atoms': view,
-                        'source_object': deepcopy(obj), 'native_positions': mapping,
+        objects.append({'id': obj['id'], **fields, 'structure': {'file': key, 'format': 'mmcif'}, 'atoms': view,
+                        'native': obj['native'], 'tool': obj['tool'],
                         'representation': {'chain': chain_name, 'start_number': start, 'occupancy': 1.0, 'b_iso': 0.0}})
-    for key in package.files:
-        path = uuid4().hex
-        with package.open(key) as reader, (runtime.workdir / path).open('wb') as writer:
-            shutil.copyfileobj(reader, writer)
-        files[key] = path
+        native = obj['native']['file']
+        if native not in files:
+            destination = runtime.workdir / uuid4().hex
+            with package.open(native) as reader, destination.open('wb') as writer:
+                shutil.copyfileobj(reader, writer)
+            files[native] = destination.name
     manifest = 'structures-' + uuid4().hex + '.json'
-    (runtime.workdir / manifest).write_text(json.dumps({'objects': objects, 'tool': document['tool'],
-        'source_manifest': {'file': package.entry, 'format': FORMAT}}, allow_nan=False))
+    (runtime.workdir / manifest).write_text(json.dumps({'objects': objects, 'tool': document['tool']}, allow_nan=False))
     files[manifest] = manifest
     return Outcome(outputs={'structures': [Delivery('workbench.structure_set', manifest, files)]})

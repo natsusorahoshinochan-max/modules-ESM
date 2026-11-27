@@ -45,21 +45,16 @@ makes one complete-context score request with no prediction, generation or retry
 ## Result files
 
 The `evaluation` port delivers `workbench.sequence_backbone_evaluation`. Its JSON
-entry preserves the source sequence document and all original objects, including
-existing natural design scores and generation relationships, and appends a record
-to `evaluations`. Every source package file remains with its original file key.
-The new entry has a fresh file key, so the original manifest also remains intact.
-Every reference package file is copied under a fresh explicit prefix, with
-`reference_manifest: {file, files}` recording the original-entry key and the
-complete original-key → output-key map. That source manifest and
-`reference.original_object` retain their original file keys; resolve them through
-this map. `reference.structure.file` already points to the copied output key.
-The complete structure and original research files remain available when a region
-is selected.
+entry contains the sequence objects used by the explicit chain bindings, their
+existing design scores and the coordinate files for their design backbones.
+Previous evaluations whose complete set of sequence objects is included retain
+their score records and reference structures. Each evaluation names its own
+reference ID, optional label and `reference.structure: {file,format}`. Region
+selection preserves the complete reference coordinates used for scoring.
 
 An independent record contains:
 
-- `origin: "independent_sequence_backbone"`, evaluated `object_ids`, the selected
+- An independent `id`, `origin: "independent_sequence_backbone"`, evaluated `object_ids`, the selected
   `reference` object, complete `bindings`, and full reference `positions`.
 - Each reference position is `{chain, author_number, insertion_code,
   tool_position}`. Tool positions are consecutive 1-based indices within each

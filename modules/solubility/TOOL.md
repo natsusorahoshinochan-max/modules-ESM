@@ -50,13 +50,3 @@ The returned population-scaled value is retained as calibration context; the off
 The result contains the actual method name, effective parameters, one mapping of metrics per request sequence in the same order, a completed output file relative to `runtime.workdir`, and method context. Each metric has numeric `value`, `unit` and `meaning`. A missing, repeated or unknown provider ID fails rather than partially matching objects. Exceptions fail the node. Tools honor runtime cancellation; this node has no continuation operation. Files are closed before returning and ownership transfers through the normal Delivery contract. External authors may implement this public slot and explicitly depend on this public Python contract without importing host internals.
 
 Both supplied local Adapters call `protein_workbench_public.worker_process.run_worker`, which acquires the shared machine lease before starting the tool process and supervises its descendants. Configured sources remain unchanged; mutable FASTA and output files live in the host's operation work directory.
-
-## Representative real verification
-
-Prepare a JSON file with `tool`, `settings`, `objects` in the sequence format, and optional `parameters`, then run:
-
-```bash
-.venv/bin/python -m modules.solubility.verify configuration.json --output /absolute/verification-data
-```
-
-This command creates a project, supplies existing sequence objects, saves the flow, executes the selected Adapter, and reads persisted evaluation numbers. The Adapter handles the [shared model lock](../../docs/local-models.md); do not wrap this command in another lease. Use a new verification data directory for a distinct verification. The tool process runs only against explicitly configured existing resources.

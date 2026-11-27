@@ -59,13 +59,6 @@ export const activeRows = (document) =>
 export const xyz = (row) => Object.values(row.coordinates ?? {});
 export const rowValues = (row) =>
   Object.fromEntries(TRACKS.map(([key]) => [key, copy(row[key])]));
-export function beginDocument(document) {
-  const result = copy(document);
-  result.baseline ??= Object.fromEntries(
-    result.positions.map((row) => [row.id, rowValues(row)]),
-  );
-  return result;
-}
 export function editState(document, row, track) {
   if (row.deleted) return "deleted";
   const original = document.baseline?.[row.id];
@@ -139,6 +132,20 @@ export function insertPosition(document, afterId) {
   );
   return { document: next, id };
 }
+export function movePositions(document, ids, step) {
+  const selected = new Set(ids);
+  return changed(document, (next) => {
+    const rows = next.positions;
+    const start = step < 0 ? 1 : rows.length - 2;
+    for (let i = start; i >= 0 && i < rows.length; i -= step) {
+      const neighbor = i + step;
+      if (selected.has(rows[i].id) && !selected.has(rows[neighbor].id)) {
+        [rows[i], rows[neighbor]] = [rows[neighbor], rows[i]];
+      }
+    }
+  });
+}
+
 export function selectRange(rows, anchor, target, previous = []) {
   let a = rows.findIndex((row) => row.id === anchor),
     b = rows.findIndex((row) => row.id === target);
@@ -227,15 +234,12 @@ export function transformed(
       }
   });
 }
-export function replaceOperation(document) {
-  return {
-    kind: "replace_rows",
-    rows: document.positions.map((row) => ({
-      id: row.id,
-      deleted: !!row.deleted,
-      ...rowValues(row),
-    })),
-  };
+export function editedRows(document) {
+  return document.positions.map((row) => ({
+    id: row.id,
+    deleted: !!row.deleted,
+    ...rowValues(row),
+  }));
 }
 
 function messageError(key, values = {}) { return Object.assign(new Error(messages[key].en.replace(/\{(\w+)\}/g, (match, key) => Object.hasOwn(values, key) ? String(values[key]) : match)), {displayMessage: messages[key], values}); }

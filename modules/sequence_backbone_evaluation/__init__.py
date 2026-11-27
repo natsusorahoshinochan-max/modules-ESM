@@ -45,18 +45,11 @@ def reference_positions(package, obj):
     return positions
 
 
-def copy_package(package, runtime, files, prefix=''):
-    keys = {}
-    for key in package.files:
-        output_key = prefix + key
-        if output_key in files:
-            raise ValueError('Input package file keys collide')
-        destination = runtime.workdir / uuid4().hex
-        with package.open(key) as reader, destination.open('wb') as writer:
-            copyfileobj(reader, writer)
-        keys[key] = output_key
-        files[output_key] = destination.name
-    return keys
+def copy_attachment(package, key, runtime, files, output_key):
+    destination = runtime.workdir / uuid4().hex
+    with package.open(key) as reader, destination.open('wb') as writer:
+        copyfileobj(reader, writer)
+    files[output_key] = destination.name
 
 
 def execute(call, runtime):
@@ -76,9 +69,15 @@ def execute(call, runtime):
         if not isinstance(region, list) or not region or any(not isinstance(p, dict) or set(p) != {'chain', 'author_number', 'insertion_code'} or actual_position(p) not in actual for p in region) or len({tuple(actual_position(p).values()) for p in region}) != len(region):
             raise ValueError('Region must select unique actual reference residues')
     files = {}
-    copy_package(source, runtime, files)
-    reference_keys = copy_package(reference, runtime, files, 'reference-' + uuid4().hex + '/')
-    path = files[reference_keys[obj['structure']['file']]]
+    objects = [candidate for candidate in document['objects'] if candidate['id'] in identities]
+    previous = [e for e in document.get('evaluations', []) if set(e['object_ids']).issubset(identities)]
+    keys = {item['backbone']['structure']['file'] for item in objects if 'backbone' in item}
+    keys.update(e['reference']['structure']['file'] for e in previous)
+    for key in keys:
+        copy_attachment(source, key, runtime, files, key)
+    reference_key = 'reference/' + uuid4().hex
+    copy_attachment(reference, obj['structure']['file'], runtime, files, reference_key)
+    path = files[reference_key]
     request = MPNNRequest(path, obj['structure']['format'], sequences, random_seed=secrets.randbelow(999))
     parameters = deepcopy(call.tool_parameters.get('mpnn', {}))
     result = call.tools['mpnn'](request, parameters, runtime)
@@ -96,14 +95,14 @@ def execute(call, runtime):
         sample['region_mask'] = deepcopy(region_mask)
         denominator = sum(sum(row) for row in region_mask.values())
         sample['region_nll'] = sum(v * m for c in sequences for v, m in zip(sample['residue_nll'][c], region_mask[c], strict=True)) / denominator
-    output = deepcopy(document)
-    evaluation = {'object_ids': identities, 'reference': {'id': obj['id'], 'label': obj.get('label', {'zh-CN': '参考结构', 'en': 'Reference structure'}), 'original_object': deepcopy(obj), 'structure': {**deepcopy(obj['structure']), 'file': reference_keys[obj['structure']['file']]}},
-        'reference_manifest': {'file': reference_keys[reference.entry], 'files': reference_keys},
+    output = {'objects': objects, **({'tool': document['tool']} if 'tool' in document else {})}
+    evaluation = {'id': uuid4().hex, 'object_ids': identities, 'reference': {'id': obj['id'], **({'label': obj['label']} if 'label' in obj else {}),
+        'structure': {**obj['structure'], 'file': reference_key}},
         'bindings': deepcopy(call.parameters['bindings']), 'positions': positions, 'region': region,
         'origin': 'independent_sequence_backbone', 'method': 'ProteinMPNN score_only', 'tool': call.tool_choices['mpnn'],
         'parameters': deepcopy(result.parameters), 'requested_parameters': parameters, 'actual_seed': result.actual_seed,
         'unit': 'negative log likelihood (natural logarithm)', 'meaning': {'score': 'Mean NLL over coordinate × selected-chain × nonfixed-position mask', 'global_score': 'Mean NLL over coordinate mask of all supplied chains', 'region_nll': 'Mean NLL over explicitly selected reference residues; full structure remains tool context'}, 'samples': samples}
-    output['evaluations'] = [*output.get('evaluations', []), evaluation]
+    output['evaluations'] = [*previous, evaluation]
     key = 'evaluation-' + uuid4().hex + '.json'
     (runtime.workdir / key).write_text(json.dumps(output, allow_nan=False))
     files[key] = key
