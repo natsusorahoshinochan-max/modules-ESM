@@ -1,8 +1,8 @@
 # Existing metric analysis
 
-Install `modules.metric_analysis:module`. Add **Existing metric analysis**, bind
-explicit delivered packages on `metrics`, and choose **Inspect existing metrics**
-in the node editor. The input may contain several packages. Choose the displayed
+Install `modules.metric_analysis:module`. Add **Analyze metrics** (or click
+**Add metric analysis node** from a result viewer), bind explicit delivered
+packages on `metrics`, and choose **Read metrics** in the node editor. The input may contain several packages. Choose the displayed
 object/context, reference, existing evaluation or generation method, metric and
 stochastic sample. For a positional metric, select individual actual chain,
 author-number and insertion-code checkboxes; chain controls narrow the displayed
@@ -59,6 +59,8 @@ use these concrete source-specific fields:
   comes from the explicitly chosen comparison package.
 - Sequence/backbone: `objects` (the complete original `object_ids` list),
   `origin: "sequence_backbone"`, `evaluation`, `sample`, `metric`.
+- Native generation, native design and saved analysis selectors follow the same
+  explicit source-field pattern detailed in the format sections below.
 
 The editor manages these selectors internally. It displays descriptive labels,
 actual methods, regions and sample numbers. `workbench.inspect_metrics` accepts
@@ -75,11 +77,11 @@ released after display data is read.
 
 ## Result: workbench.metric_analysis
 
-The JSON entry contains `sources` and ordered `analyses`. All original input
-files are copied unchanged. Each `sources` entry records the original `format`,
-original entry key `entry`, and `files` mapping every original package file key
-to its actual key in this analysis package. Resolve source-manifest references
-and copied object/reference descriptions through that source's file map.
+The JSON entry contains `sources` and ordered `analyses`. Each analysis must
+retain the evaluated object, selected metric and values, applicable reference,
+position mapping, and files needed to read the result independently. Each source
+records its `format`, entry key, and a file map from retained source keys to keys
+in the analysis package.
 
 Each analysis contains:
 
@@ -100,9 +102,8 @@ Each analysis contains:
 
 `modules.metric_analysis.formats.read_analysis(package)` is a standard-library
 standalone consumer. It reads declared result/source files through the public
-Package interface. Saved and adopted packages retain every source structure,
-evaluation, generation record and research file. They remain independently
-readable after the source project and producer modules are removed. The module
+Package interface. The result must remain readable after adoption, deletion of
+the source project, and removal of the producer module. The module
 viewer shows actual methods, reference, scope, statistics and input values;
 ordinary host save, ZIP export and adoption operations handle all files.
 
@@ -127,8 +128,7 @@ SDK `decode_structure` only decodes one structure and `compute_tm` preserves tha
 single batch axis. This declared axis is decoded after exact shape validation.
 Other non-scalar pTM shapes stop. Other native metrics are listed as unavailable
 for scalar analysis with an explicit axis-aware-analysis reason; no native array
-is implicitly averaged or assigned to a member chain. Source native files remain
-unchanged and copied into saved analysis results.
+is implicitly averaged or assigned to a member chain. Native files required to interpret the selected value keep their original bytes.
 
 For native ProteinMPNN designs, selector origin is `native_design`. Each scalar
 belongs to the whole generated sample with all original chains, explicit backbone

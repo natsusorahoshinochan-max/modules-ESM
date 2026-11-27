@@ -1,6 +1,6 @@
 # Sequence input and output
 
-`modules.sequence_io:module` supplies sequence import and viewing independently of prediction. Its optional public Python reader is an explicit code dependency for consumers choosing to reuse it. Other consumers can read the public format without the producer.
+`modules.sequence_io:module` supplies sequence import and viewing independently of prediction.
 
 ## workbench.sequence
 

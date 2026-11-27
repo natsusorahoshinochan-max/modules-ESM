@@ -166,11 +166,7 @@ selected actual residues; the unchanged full source file is retained separately.
 
 ## Current coordinate tracks and existing annotations
 
-Processing and export also accept [`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs).
-Its structure file contains current atoms, with current positions numbered 1…N
-on chain A. Readers validate this file against `values` and `residues` before
-processing; missing atoms are never refilled from retained originals. Omit the
-object selector only for a single-object package.
+Processing and export also accept [`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs); readers validate its coordinate file against `values` and `residues` rather than filling missing atoms from retained originals, and the object selector may be omitted only for a single-object package.
 
 `existing_tracks(source, object_id, selected_positions)` reads existing
 secondary-structure records and explicitly supplied `tracks.secondary_structure`,

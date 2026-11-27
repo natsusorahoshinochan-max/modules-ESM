@@ -87,6 +87,6 @@ npm --prefix webui run dev -- --host 127.0.0.1 --port 5173 --strictPort
 | [Protein Studio](modules/sequence_edit/FORMAT.md) | 编辑操作、五条轨道与输入输出 |
 | [功能与数据格式索引](docs/getting-started.md#功能与数据格式) | 生成、预测、比较、评价、筛选等模块说明 |
 | [术语](GLOSSARY.md) · [需求](docs/requirements.md) · [架构](docs/architecture.md) | 项目概念、行为与职责 |
-| [开发约定](AGENTS.md) · [验证入口](docs/studio-validation.md) | 开发与当前测试方式 |
+| [开发约定](AGENTS.md) · [验收依据](docs/studio-validation.md) | 开发约定、验收要求与研究样本 |
 
 前端构建使用 `npm --prefix webui run build`。Python 打包先执行 `uv sync --locked --extra dev`，再运行 `.venv/bin/python -m build --no-isolation`；产物分别位于 `webui/dist/` 与 `dist/`。真实模型验证见[本地模型与验证](docs/local-models.md)。

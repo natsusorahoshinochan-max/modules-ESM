@@ -1,7 +1,7 @@
 # Independent sequence / backbone evaluation
 
 Install `modules.sequence_backbone_evaluation:module` and add **Evaluate sequence
-against backbone**. The node takes exactly one `sequences` package
+fit**. The node takes exactly one `sequences` package
 (`workbench.sequence`, `workbench.proteinmpnn_design`, or
 `workbench.sequence_backbone_evaluation`) and one `reference` package
 (`workbench.structure_set`, `workbench.prediction`, or
@@ -36,14 +36,11 @@ ProteinMPNN module settings. This task voluntarily reuses
 `modules.proteinmpnn.contract.MPNNRequest/MPNNResult` and
 `modules.structure_io.parse`; its Python installation dependency is the
 `protein-workbench` distribution containing those public APIs and its pinned
-gemmi dependency. React 19 is supplied through the public host interface.
-Tool parameters and supported full-backbone input limits are maintained in the
-[ProteinMPNN public call](../proteinmpnn/TOOL.md#public-reusable-call).
-`seed=0` selects a random actual seed; positive seeds pass directly. Native scoring
-repeats use `num_seq_per_target` and exact `batch_size` divisibility. Sampling
-controls such as temperature affect design, while score mode performs only the
-native forward evaluation. This task makes one complete-context score request;
-it adds no prediction, generation or retry step.
+Gemmi dependency. React 19 is supplied through the public host interface.
+Tool parameters, sampling/scoring mode controls (`seed`, `num_seq_per_target`,
+`batch_size`) and supported full-backbone input limits are maintained in the
+[ProteinMPNN public call](../proteinmpnn/TOOL.md#public-reusable-call). This task
+makes one complete-context score request with no prediction, generation or retry step.
 
 ## Result files
 

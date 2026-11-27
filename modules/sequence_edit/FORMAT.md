@@ -125,8 +125,8 @@ partial coordinates remain partial. Native source files are retained for referen
 data. `document_file` and `view_file` use
 `host.readPreviewFile(id,"edited",key,{signal})`; a small coordinate-free display
 may return `document` inline. `editor.json` contains Studio-only display
-rows, one original five-track value map (`baseline`, keyed by row ID), deletion
-flags, and explicit random operation records; it is not the scientific entry.
+rows, one original five-track value map (`baseline`, keyed by row ID), and
+deletion flags; it is not the scientific entry.
 The baseline remains unchanged across accepted saves and reopens. Newly inserted
 rows have no baseline entry. No keystroke or cross-session undo history is stored.
 
@@ -155,23 +155,6 @@ the UI session. Updates target only the supplied row IDs and fields:
   those actual named atoms; missing requested atoms fail.
 - `transform_coordinates`: current position IDs, proper 3×3 `rotation` and a
   three-value `translation`. It transforms current named atoms only.
-- `random_insert`: integer `seed`, `count`, inclusive current-gap `start`/`end` and
-  optional `alphabet` (default blank). Python `random.Random(seed)` samples distinct
-  gaps. Stable IDs are independent of RNG. The accepted actual inserted rows and
-  read-only operation record are reused; subsequent edits never resample them.
-
-An ordered `operations` list can replace one interactive `operation`. `update`,
-`delete`, `reorder` and transforms may address current one-based `indices` instead
-of IDs. A reusable recipe edits each incoming object's actual content, for example:
-
-```json
-{"selection":{"chains":["A"]},"operations":[
-  {"kind":"insert","index":11,"sequence":"__"},
-  {"kind":"delete","indices":[27]},
-  {"kind":"retain","track":"sequence","indices":[1,2,3,4,5]},
-  {"kind":"retain","track":"coordinates","indices":[1,2,3,4,5,31,32,33,34,35,36],"atoms":["N","CA","C"]}
-]}
-```
 
 Annotation labels stay attached to stable rows through insertion, deletion and
 reorder. Export recomputes inclusive contiguous intervals; discontinuous labels
@@ -194,13 +177,13 @@ The loaded preview is retained through the generic host reference
 snapshots. Done submits `replace_rows` against that source, validates the effective
 protein and receives the final package as the node's `document`, preserving source
 bindings and connections. Failure leaves the local document available for retry.
-Reopening loads this accepted document. A run emits its current contents without
-replaying old operations onto newly delivered upstream data. Use **载入输入** to
-explicitly load a delivered upstream package or start from sequence text; Done
-accepts that new result and Cancel keeps the previous document. Recipe-only nodes
-without an accepted document execute their parameters against the input as usual. Session files are released through host preview
-cancellation after use. Normal manual project saving persists accepted workflow
-and layout changes.
+Reopening loads this accepted document. Executing **Edit protein** emits only
+this user-confirmed document (without replaying edits onto new upstream data);
+unconfirmed nodes require editing and confirmation in Studio before running. Use
+**Load input** to explicitly load a delivered upstream package or start from
+sequence text; Done accepts that new result and Cancel keeps the previous
+document. Session files are released through host preview cancellation after use.
+Normal manual project saving persists accepted workflow and layout changes.
 
 ## Browser implementation
 

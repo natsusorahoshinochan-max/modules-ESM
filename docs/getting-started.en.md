@@ -45,7 +45,8 @@ Select a local implementation in the node's tool dropdown. In the corresponding 
 | ESMFold2 | Python path, ESMFold2 model directory, ESMC 6B language model directory, and device |
 | ESM3 | Python path, ESM3 model directory, and device |
 | ESMC | ESMC model directory and device; uses the backend's Python environment |
-| ProteinMPNN | `source` code directory, `weights` root directory, `python` executable, and `device` |
+| ProteinMPNN | Source directory, Weights directory, Python path, and Device |
+| SimpleFold | Python path, Model directory, ESM2 source directory, ESM2 checkpoint, and CCD file |
 
 For example, the Python path can point to this project's `.venv/bin/python` using its absolute path. Set model directories to your own weight locations. Choose a supported device (`cpu`, `cuda`, or `mps`) based on model size and available hardware.
 
@@ -72,3 +73,5 @@ See the resource requirements for [ESMFold2](../modules/folding/TOOL.md), [ESM3]
 | Representations | [ESMC output](../modules/esmc/FORMAT.md) |
 | Filtering and organization | [Metric analysis](../modules/metric_analysis/FORMAT.md), [candidate collections](../modules/collection/FORMAT.md), and [filtering](../modules/filtering/FORMAT.md) |
 | Format conversion | [3D structure conversion](../modules/structure_conversion/FORMAT.md) |
+
+Sample structures for workflow validation and structure comparison live in [real comparison fixtures](../tests/fixtures/real_comparisons/README.md).

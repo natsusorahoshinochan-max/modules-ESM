@@ -45,7 +45,8 @@ uv sync --locked --extra providers
 | ESMFold2 | Python 路径、ESMFold2 模型目录、ESMC 6B 语言模型目录、计算设备 |
 | ESM3 | Python 路径、ESM3 模型目录、计算设备 |
 | ESMC | ESMC 模型目录、计算设备；使用后端的 Python 环境 |
-| ProteinMPNN | `source` 源码目录、`weights` 权重根目录、`python` 可执行文件、`device` 计算设备 |
+| ProteinMPNN | 源码目录、权重目录、Python 路径、计算设备 |
+| SimpleFold | Python 路径、模型目录、ESM2 源码目录、ESM2 权重文件、CCD 文件 |
 
 例如，Python 路径可以填写本项目 `.venv/bin/python` 的绝对路径，模型目录填写你自己的权重位置。设备填写工具支持的 `cpu`、`cuda` 或 `mps`，根据模型大小和可用硬件选择。
 
@@ -72,3 +73,5 @@ uv sync --locked --extra providers
 | 表征 | [ESMC 输出](../modules/esmc/FORMAT.md) |
 | 筛选与整理 | [指标分析](../modules/metric_analysis/FORMAT.md)、[候选集合](../modules/collection/FORMAT.md)、[筛选](../modules/filtering/FORMAT.md) |
 | 格式转换 | [三维结构转换](../modules/structure_conversion/FORMAT.md) |
+
+用于流程演习与结构对比测试的真实样本结构位于 [真实比较样本](../tests/fixtures/real_comparisons/README.md)。

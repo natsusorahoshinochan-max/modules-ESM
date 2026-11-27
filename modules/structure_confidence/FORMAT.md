@@ -41,14 +41,13 @@ and values, without running prediction or confidence models.
 
 ## Preparing and selecting regions
 
-Open an existing package with the **Independent structure confidence** viewer.
-Choose the structure and add an evaluation for the complete structure. To choose
-residues, use the displayed actual chain/number/insertion-code checkboxes.
-Imported structures already provide atom-position files. For packages without
-those files, choose **Prepare region selection**, run that node, then open its
-output and select residues before adding the evaluation node. Unchecked regions
-mean the complete structure. The node editor shows the selected residues and
-can reset to the complete structure.
+Open an existing package with the **Evaluate structure confidence** viewer (or
+use **Read residues** in the editor) and select residues with the displayed actual
+chain/number/insertion-code checkboxes. Imported structures already provide
+atom-position files; for packages without those files, run **Select evaluation
+region**, open its output and choose target residues before adding **Evaluate
+structure confidence**. Unchecked regions mean the complete structure. The node
+editor shows the selected residues and can reset to the complete structure.
 
 `workbench.prepare_structure_confidence` reads the selected object and writes
 `workbench.confidence_input`. It preserves the original objects and their files,

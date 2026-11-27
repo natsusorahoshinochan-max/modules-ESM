@@ -12,11 +12,11 @@ Natural metrics keep actual values and axes: pLDDT is 0–1, pTM retains scalar 
 
 ## Implementations and defaults
 
-`workbench.esm3.biohub` uses pinned `esm.sdk.client(model='esm3-open-2024-03', request_timeout=150)` and `client.generate(ESMProtein, GenerationConfig)`. Settings: `token` and optional `service_url` (default `https://biohub.ai`). The SDK owns retry handling: its default is at most five attempts for applicable 429/500/502/503/504 errors. The adapter adds no retries. Biohub exposes no seed control; supplying `seed` fails.
+`workbench.esm3.biohub` uses pinned `esm.sdk.client(model='esm3-open-2024-03', request_timeout=150)` and `client.generate(ESMProtein, GenerationConfig)`. Settings: `token` and optional `service_url` (default `https://biohub.ai`). The SDK owns retry handling: its default is at most five attempts for applicable 429/500/502/503/504 errors. The Adapter adds no retries. Biohub exposes no seed control; supplying `seed` fails.
 
 `workbench.esm3.local` uses the pinned native `esm3_sm_open_v1` builder, encoder, decoder and function decoder from the existing configured `model_path`. Settings also select `device` (`cpu` default, `cuda`, `mps`) and an existing `python` executable. Required assets are checked before loading; nothing is downloaded. A supervised subprocess owns the shared model lease, complete model lifetime and RNG. After loading, it calls `torch.manual_seed(seed)` and, for MPS, `torch.mps.manual_seed(seed)` before generation. `seed` defaults to the module's explicit literal `0`, accepted range `[0,2**63-1]`; zero is a deterministic seed. Each independent request uses the configured seed literally, so repeated samples may be equal. It has no sampling retry layer. Worker cancellation terminates inference and releases resources before returning.
 
-Both adapters explicitly pass every `GenerationConfig` computation control:
+Both Adapters explicitly pass every `GenerationConfig` computation control:
 
 | Control | SDK default |
 |---|---|
@@ -30,6 +30,6 @@ Both adapters explicitly pass every `GenerationConfig` computation control:
 | `condition_on_coordinates_only` | true |
 | `only_compute_backbone_rmsd` | false |
 
-Defaults and native input semantics come from fixed `repositories/esm` commit `43b4548b86762edfa747b07d5f440aad3c33acee`: `esm/sdk/api.py`, `sdk/forge.py`, `sdk/retry.py`, `sdk/base_forge_client.py`, `utils/function/encode_decode.py` and `utils/constants/esm3.py`. Local loading follows `pretrained.py`; sampling follows `utils/generation.py`. Biohub's [HTTP snapshot](../../docs/biohub-api-reference/v1/endpoints/generate.md) lists temperature 0.5; this adapter explicitly sends the SDK default 1.0. It uses only fields forwarded by the selected `ESMProtein` SDK path. Model names, deployment paths and dependency constraints refer to the actual tools.
+Defaults and native input semantics come from fixed `repositories/esm` commit `43b4548b86762edfa747b07d5f440aad3c33acee`: `esm/sdk/api.py`, `sdk/forge.py`, `sdk/retry.py`, `sdk/base_forge_client.py`, `utils/function/encode_decode.py` and `utils/constants/esm3.py`. Local loading follows `pretrained.py`; sampling follows `utils/generation.py`. Biohub's [HTTP snapshot](../../docs/biohub-api-reference/v1/endpoints/generate.md) lists temperature 0.5; this Adapter explicitly sends the SDK default 1.0. It uses only fields forwarded by the selected `ESMProtein` SDK path.
 
-Local adapters acquire the [shared model resource](../../docs/local-models.md) themselves. Direct local node/adapter execution must not be nested inside another model-validation lease.
+Local Adapters acquire the [shared model resource](../../docs/local-models.md) themselves; do not nest execution inside another lock.

@@ -1,24 +1,22 @@
 # ProteinMPNN design and reusable tool call
 
-Install and enable `modules.proteinmpnn:module` for tools and `modules.generation:module` for scientific nodes; add **Design sequences from
-backbone**, and bind an explicit structure package. Select the local ProteinMPNN
+Install and enable `modules.proteinmpnn:module` for tools and `modules.generation:module` for scientific nodes; add **Backbone design**, and bind an explicit structure package. Select the local ProteinMPNN
 tool and configure native conditions and sampling in its tool parameter JSON.
 The module editor explains limits; its design viewer displays each actual chain, NLL values,
 parameters, masks and real residue correspondence. The host's generic ZIP action
 exports all declared files. Use the run's Continue action for unfinished batches.
 The design node delivers the complete `workbench.proteinmpnn_design` result.
-Before folding or another canonical single-chain task, add **Use one design chain
-as sequence** and select the actual chain. Empty selection works only for the same
+Before folding or another canonical single-chain task, add **Extract designed sequences**
+and select the actual chain. Empty selection works only for the same
 single chain in every sample. The result viewer can add a converter for its
 explicitly selected package; full conversion rules are in [generation formats](../generation/FORMAT.md).
 
 Deployment settings are `source` (existing ProteinMPNN directory containing
 `protein_mpnn_utils.py`), `weights` (existing root containing
 `vanilla_model_weights` and/or `soluble_model_weights`), `python` (existing Python
-with PyTorch, NumPy and gemmi), and `device` (`cpu`, `cuda` or `mps`). No assets or
-environments are downloaded. The native worker uses the shared supervised machine
-lease documented in [local models](../../docs/local-models.md); do not wrap this
-Adapter in a second lease. Cancellation terminates the supervised process group.
+with PyTorch, NumPy and Gemmi), and `device` (`cpu`, `cuda` or `mps`). No assets or
+environments are downloaded. The native worker uses the [shared machine lock](../../docs/local-models.md);
+do not wrap this Adapter in a second lease. Cancellation terminates the supervised process group.
 
 ## Input and native positions
 

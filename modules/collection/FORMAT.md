@@ -36,7 +36,7 @@ users do not enter object identities. Changes remain canvas drafts until saved.
 To process each object in a subflow: merge desired inputs, split to `items`, bind
 those packages to the subflow's many input, then explicitly extract the format
 needed by its scientific operation. Merge the delivered output packages when
-selection should apply across the whole batch. The carrier never unpacks objects.
+selection should apply across the whole batch. The host never unpacks objects.
 
 ## workbench.collection
 
@@ -47,14 +47,21 @@ are unchanged. `selected` contains the invocation's input/item positions for
 explanation; independent consumers use `items` and its source maps.
 
 Each source has an independently allocated ordinary `id`, original `format`,
-original `entry`, `files` mapping original keys to package keys, and `roles`
-(`candidate` and/or `evaluation`). Every original file is included, including
-manifests, coordinate files, numeric/native output and research files. Resolve
-original object and source-manifest references through that source's map.
+original `entry`, `files` mapping kept original keys to package keys, and `roles`
+(`candidate` and/or `evaluation`). Only files needed by retained items, their
+delivered evaluations, and referenced materials are copied into the collection
+package; resolve original object and source-manifest references through that
+source's `files` map.
+
+### Attachment requirements
+
+- Selecting A keeps its required files, matched evaluations, and references, including a reference shared with B. Records and files used only by B are omitted.
+- An empty selection delivers only the manifest. Both `items` and `sources` are empty arrays.
 
 Splitting, selecting and filtering preserve source identities. Merging packages
-that explicitly retain the same source identity records that source once, keeping
-one evaluation context after a split/rejoin. Different source identities remain
+with the same source identity combines their retained file maps and evaluation
+records. Each object resolves its files through its own source map, including
+files that share a name across different sources. Different source identities remain
 distinct even if their files happen to have the same contents. No content digest,
 input-equivalence lookup or scientific identity rewrite is used. Source maps are
 flattened during assembly; consumers do not need earlier collection packages.
@@ -68,11 +75,11 @@ uninstall. Consumers can instead implement the file contract independently.
 ## Explicit structure and sequence extraction
 
 Structure extraction requires a complete PDB/mmCIF descriptor for each selected
-object and exactly one conformation in each file. It includes unchanged coordinate
-bytes and an atom-view JSON generated from those actual bytes; water, ligands and
-other components remain. Output objects preserve identity, optional label,
-sequence and positions. `collection_source` contains the original object and its
-format/entry/file map; the complete original source files are included. A native
+object and exactly one conformation in each file. The extracted package must contain the selected object's complete coordinate file
+and the atom view generated from it. Water, ligands and other components stay in
+that file. The output keeps the object's identity, optional label, sequence and
+residue correspondence. Its file map must list only files needed to read the
+extracted structure. A native
 sequence-only or joint context without one complete structure cannot be extracted
 as a structure. Extraction never treats input coordinate conditions as a generated
 structure.

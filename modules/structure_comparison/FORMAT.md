@@ -62,14 +62,10 @@ The viewer uses only these delivered files and its supplied React runtime. Its o
 
 `modules.structure_comparison.api` provides `StructureInput(object_id, content, format, sequence=None, label=None, generation=None)`, `read_prediction(package)`, `read_reference(package)`, `read_structure_set(package)`, `read_comparison_input(package)`, `read_comparison_inputs(package)` and `comparison_parameters(parameters)` and `compare(subject, reference, runtime, *, subject_selection=None, reference_selection=None)`. `read_comparison_inputs` reads all objects; the singular readers require exactly one. `StructureInput` is frozen; `content` is the complete original bytes. Supplying `sequence` requests exact sequence/residue validation. `compare` returns a public `Outcome` on port `comparison`, writing all delivered files inside `runtime.workdir`. Cancellation is checked before parsing and after the synchronous lightweight TM-align call. Errors stop the operation with a specific exception; input bytes remain unchanged.
 
-Comparison voluntarily imports only `parse` and `resolve_selection` from the public `modules.structure_io` entry. Installing comparison therefore requires the `protein-workbench` distribution containing structure processing; `gemmi==0.7.3`, `numpy==2.5.1` and `tmtools==0.3.0` are pinned distribution dependencies. No private structure processing or host scientific code is imported. The structure processing module need not be enabled to read comparison output files.
+Comparison imports only `parse`, `resolve_selection` and `validate_coordinate_file` from the public `modules.structure_io` entry, so installing comparison requires the `protein-workbench` distribution (`gemmi==0.7.3`, `numpy==2.5.1`, `tmtools==0.3.0`). No private structure processing or host scientific code is imported, and the structure processing module need not be enabled to read comparison output files.
 
 The comparison UI supplies the same region editor for `workbench.compare` and the explicitly converted `workbench.compare_structure` consumer.
 
-A converted-format consumer may independently parse its own format into `StructureInput` and call `compare`. That consumer must declare installation of this comparison module's distribution (`protein-workbench` in this repository) as a dependency. Reuse creates a dependency on comparison execution, while reading the prediction format creates no dependency on the producer. No host scientific registry participates.
+A converted-format consumer may independently parse its own format into `StructureInput` and call `compare`, declaring `protein-workbench` as an installation dependency.
 
-The subject and reference inputs also accept
-[`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs).
-Comparison reads the validated current coordinate file using its chain A and
-current residue numbering. The same per-tool selection and atom requirements
-apply; retained source coordinates never substitute for missing current atoms.
+The subject and reference inputs also accept [`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs); the same per-tool selection and atom requirements apply, and retained source coordinates never substitute for missing current atoms.

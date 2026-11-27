@@ -87,6 +87,6 @@ Start with the [module authoring guide](docs/module-authoring.md), the [Python m
 | [Protein Studio](modules/sequence_edit/FORMAT.md) | Editing, five tracks and input/output formats |
 | [Feature and format index](docs/getting-started.en.md#features-and-data-formats) | Generation, prediction, comparison, evaluation and filtering |
 | [Glossary](GLOSSARY.md) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) | Concepts, behavior and responsibilities |
-| [Development conventions](AGENTS.md) · [Validation](docs/studio-validation.md) | Development and current test entry points |
+| [Development conventions](AGENTS.md) · [Acceptance criteria](docs/studio-validation.md) | Development rules, acceptance criteria and research samples |
 
 Build the frontend with `npm --prefix webui run build`. To build Python distributions, run `uv sync --locked --extra dev`, then `.venv/bin/python -m build --no-isolation`. Outputs are written to `webui/dist/` and `dist/`. See [local model validation](docs/local-models.md) for real inference checks. Some detailed development documents are maintained in Chinese.
