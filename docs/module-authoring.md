@@ -73,19 +73,22 @@ def module():
 
 ## 子流程与轮次
 
-流程由 `nodes` 和 `edges` 组成，每层连线保持有向无环。载体保留 `host.map`、`host.repeat` 两个节点类型，模块不能注册同名节点。节点的直接输入继续写入 `inputs`；边界配置在 `scope` 中：
+流程的 `nodes` 包含同一层的节点。节点的 `sources` 为每个输入端口保存有序来源清单。固定包使用 `{"kind":"package","id":"包 ID"}`，同层节点输出使用 `{"kind":"output","node":"节点 ID","port":"输出端口"}`，子流程内部引用外层输入使用 `{"kind":"boundary","port":"边界端口"}`。每个来源按交付顺序展开为包，运行按清单顺序传入 `Call.inputs`。普通连线从输出来源导出，每层构成有向无环图。载体提供的 `host.map` 和 `host.repeat` 通过 `scope` 声明边界，例如
 
 ```json
 {
   "id": "each",
   "type": "host.map",
-  "inputs": {"items": ["已采用的包 ID"]},
+  "parameters": {},
+  "sources": {"items": [{"kind":"package","id":"已采用的包 ID"}]},
   "scope": {
     "inputs": {"items": {"accepts": ["my_lab.binary"], "cardinality": "many", "required": false}},
     "outputs": {"result": {"format": "my_lab.binary", "cardinality": "many"}},
     "item_input": "items",
-    "body": {"nodes": [{"id": "copy", "type": "my_lab.copy_file"}], "edges": []},
-    "input_bindings": [{"input": "items", "node": "copy", "port": "source"}],
+    "body": {"nodes": [{
+      "id": "copy", "type": "my_lab.copy_file", "parameters": {},
+      "sources": {"source": [{"kind":"boundary","port":"items"}]}
+    }]},
     "output_bindings": [{"output": "result", "node": "copy", "port": "result"}]
   }
 }
@@ -161,7 +164,8 @@ export function register({ React, i18n }) {
 
 ## 节点编辑上下文与临时交互
 
-`EditorProps.context` 提供当前 `projectId`、`nodeId`、`parameters`、直接 `bindings`、相关 `edges`，以及按端口排列的 `inputs`。`parameters` 是独立、递归只读的已接受参数快照；参数未替换时，同一对象及嵌套引用保持稳定。模块通过 `onChange` 或 `context.update` 提交独立的新参数，载体在接收时复制，异步更新在首次等待前固定参数内容。每个输入含明确绑定的 `packages`，以及连接的上游已有成功交付 `available: [{package,label}]`，供模块让用户明确选择；载体不自动采用这些候选或执行上游。未选择已交付包或绑定包缺失时，`unavailable` 给出原因。`context.document` 提供节点已确认的独立编辑成果。
+`EditorProps.context` 提供项目、节点、参数快照、有序来源 `sources` 和已确认的 `document`。模块通过 `onChange` 或 `context.update` 提交新参数。载体在接收时复制参数，同一参数快照及其嵌套引用保持稳定。
+
 
 编辑器保留尚未接受的本地文本时，可调用 `onDraftChange()` 标记未保存编辑而保持已接受参数。无效 JSON 控件须通过 `setCustomValidity` 阻止保存，修正或收到实际新值后清除有效性错误；有效输入只调用 `onChange` 提交参数。同一次输入事件不要先通知草稿变更再提交参数，以免使用已经过期的编辑上下文。
 
@@ -169,7 +173,7 @@ export function register({ React, i18n }) {
 
 `context.host.preview(id, inputs, parameters, {signal})` 返回 `{id, data, outputs}`；`inputs` 是端口到输入列表的映射；每项为明确包 ID，或 `{interaction: 预览ID, output: 输出名}`。后者必须属于同一项目且符合输入格式；载体在新交互开始时完整复制临时文件，因此后续取消源预览不会破坏新交互。各历史预览独立释放，取消信号可省略。`host.readPreviewFile(id, output, key, {signal})` 读取命名输出的临时文件，可省略取消信号，对应 `GET /api/interactions/{id}/file?output=...&key=...`；文件键只在该输出交付清单内解析。取消时同时中止文件读取并调用 `cancelPreview(id)` 结束预览，释放等待已开始的读取结束或中断。确认采用也等待活动读取结束。HTTP 接受文件后仍保留预览，显式取消才释放；`context.update` 在节点更新成功后自动取消该预览，接收失败时保留草稿和预览供重试。取消正在执行的处理函数时先传递取消信号，待函数返回后才删除工作目录；迟到结果不能再被采用。
 
-`context.update({parameters})` 更新当前节点参数草稿。`context.update({delivery: {interaction: 预览ID, output: 输出名, port: 输入端口}, replaceConnections: [输入端口]})` 先完整接收该预览的实际文件，再把输入绑定与明确替换的连线一次更新。也可传入 `delivery: {input: {format, entry, files}, port}` 接收界面生成的文件。直接修改绑定使用 `inputs`；恢复或调整输入连接时，`connections` 提供指向当前节点且属于 `replaceConnections` 端口的完整替代连线。载体按公开端口声明核对连接、格式和基数。
+`context.update({parameters})` 更新当前节点参数草稿。`context.update({sources: {端口名: 来源清单}})` 一次替换指定端口的全部来源，空清单清除该端口。`context.update({delivery: {interaction: 预览ID, output: 输出名, port: 输入端口}})` 接收文件并以新包替换目标端口的来源。界面生成的文件使用 `delivery: {input: {format, entry, files}, port}`。载体按端口声明核对来源、格式和基数。
 
 节点更新核对发起时的项目会话、目标节点、编辑草稿和运行锁；过期操作或文件接收失败保留原节点。模块捕获本次操作的 `context` 并维护自己的显示请求顺序，防止旧响应覆盖后续界面编辑。确认仅标记未保存，流程与布局由用户手动保存。具体编辑模块及独立消费格式见 [序列与条件编辑](../modules/sequence_edit/FORMAT.md)。
 

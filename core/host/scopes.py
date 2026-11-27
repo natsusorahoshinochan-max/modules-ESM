@@ -5,28 +5,7 @@ from dataclasses import replace
 from protein_workbench_public.module_api import InputPort, Node, OutputPort
 
 from .application import HostError
-
-SCOPE_TYPES = frozenset(('host.map', 'host.repeat'))
-
-
-def walk_nodes(flow, *, strict=False):
-    """Visit direct input owners at every scope depth, including incomplete drafts."""
-    nodes = flow.get('nodes', []) if isinstance(flow, dict) else None
-    if not isinstance(nodes, list):
-        if strict:
-            raise HostError('Flow nodes must be a list')
-        return
-    for node in nodes:
-        if not isinstance(node, dict):
-            if strict:
-                raise HostError('Flow nodes must contain objects')
-            continue
-        yield node
-        if isinstance(node.get('type'), str) and node['type'] in SCOPE_TYPES:
-            scope = node.get('scope', {})
-            body = scope.get('body', {}) if isinstance(scope, dict) else None
-            yield from walk_nodes(body, strict=strict)
-
+from .flow import flow_nodes
 
 def _scope_only(_call, _runtime):
     raise HostError('Scopes are executed by the graph scheduler')
@@ -70,27 +49,15 @@ def declaration(instance):
 def validate(app, instance, node, project_id, modules):
     from .execution import prepare_group
     config = instance['scope']
-    boundary = defaultdict(list)
-    for name in ('input_bindings', 'output_bindings'):
-        if not isinstance(config.get(name, []), list) or any(not isinstance(item, dict) for item in config.get(name, [])):
-            raise HostError(f'Scope {name} must be a list of connections')
-    seen = set()
-    for binding in config.get('input_bindings', []):
-        source, target, port = binding.get('input'), binding.get('node'), binding.get('port')
-        if any(not isinstance(value, str) or not value for value in (source, target, port)) or source not in node.inputs:
-            raise HostError(f'Scope input connection refers to a missing port: {binding}')
-        identity = (source, target, port)
-        if identity in seen:
-            raise HostError(f'Duplicate scope input connection: {binding}')
-        seen.add(identity)
-        supplied = node.inputs[source]
-        if instance['type'] == 'host.map' and source == config['item_input']:
-            supplied = replace(supplied, cardinality='one', required=True)
-        boundary[(target, port)].append(supplied)
-    body, selected, _, _ = prepare_group(app, config.get('body'), project_id, modules, boundary=boundary)
-    for target, port in boundary:
-        if target not in body or port not in selected[target][1].inputs:
-            raise HostError(f'Scope input connection refers to a missing node or port: {target}.{port}')
+    if 'input_bindings' in config or not isinstance(config.get('output_bindings', []), list) or any(
+        not isinstance(binding, dict) for binding in config.get('output_bindings', [])
+    ):
+        raise HostError('Scope connections require child input sources and explicit output bindings')
+    boundary = dict(node.inputs)
+    if instance['type'] == 'host.map':
+        item = config['item_input']
+        boundary[item] = replace(boundary[item], cardinality='one', required=True)
+    selected, _ = prepare_group(app, flow_nodes(config.get('body')), project_id, modules, boundary=boundary)
     seen, counts = set(), defaultdict(int)
     for binding in config.get('output_bindings', []):
         source, port, target = binding.get('node'), binding.get('port'), binding.get('output')

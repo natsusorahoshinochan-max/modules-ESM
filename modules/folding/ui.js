@@ -119,7 +119,7 @@ export function register({ React, i18n }) {
         let entry = draft.file.name;
         while (Object.hasOwn(bindings, entry)) entry = 'input/' + entry;
         const input = {format: 'workbench.prediction_files', entry, files: {...bindings, [entry]: draft.file}};
-        await context.update({delivery: {input, port: 'file'}, replaceConnections: ['file']});
+        await context.update({delivery: {input, port: 'file'}});
         setDraft(null); setBindings({});
       } catch (failure) { setError(i18n.error(failure)); }
       finally { setBusy(false); }
@@ -151,7 +151,7 @@ export function register({ React, i18n }) {
       object&&h(React.Fragment,null,h('p',null,t("residues", {"0": object.sequence.length})),h('pre',null,object.sequence),
         h('dl',{className:'metric-summary'},mean!==null&&h(React.Fragment,null,h('dt',null,t("mean_plddt")),h('dd',null,mean.toFixed(3))),object.confidence?.ptm!==undefined&&h(React.Fragment,null,h('dt',null,'pTM'),h('dd',null,object.confidence.ptm.toFixed(3)))),
         values.length>0&&h('figure',null,h('svg',{viewBox:'0 0 360 110',role:'img','aria-label':t("per_residue_plddt")},h('line',{x1:0,x2:360,y1:100,y2:100,stroke:'#ccd6e4'}),h('polyline',{points:values.map((n,i)=>`${i*360/Math.max(1,values.length-1)},${100-n*90}`).join(' '),fill:'none',stroke:'#5278d3',strokeWidth:2})),h('figcaption',null,t("per_residue_plddt_0_1_positions", {"0": values.length}))),
-        h('details',null,h('summary',null,t("export_structure")),h('select',{'aria-label':t("structure_file_format"),value:format,onChange:e=>setFormat(e.target.value)},h('option',{value:'mmcif'},'mmCIF'),h('option',{value:'pdb'},'PDB')),h('button',{disabled:host.readOnly,onClick:async()=>{try{await host.addNode({type:'workbench.export_structure',inputs:{structures:[pkg.id]},parameters:{object:object.id,format}});setAdded(true)}catch(e){setError(i18n.error(e))}}},added?t("export_node_added"):t("add_export_node")))));
+        h('details',null,h('summary',null,t("export_structure")),h('select',{'aria-label':t("structure_file_format"),value:format,onChange:e=>setFormat(e.target.value)},h('option',{value:'mmcif'},'mmCIF'),h('option',{value:'pdb'},'PDB')),h('button',{disabled:host.readOnly,onClick:async()=>{try{await host.addNode({type:'workbench.export_structure',sources: { structures: [{ kind: 'package', id: pkg.id }] },parameters:{object:object.id,format}});setAdded(true)}catch(e){setError(i18n.error(e))}}},added?t("export_node_added"):t("add_export_node")))));
   }
 
   return {

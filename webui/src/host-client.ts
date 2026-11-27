@@ -5,7 +5,7 @@ export interface ToolDeclaration<T = string> { id: string; name: T; module_id: s
 export interface ModuleRecord<T = string> { installation_id: string; ui_url: string | null; available?: boolean; load_error?: string; id: string; name: T; enabled: boolean; entry_point: string; settings: Record<string, unknown>; settings_schema: Record<string, unknown>; ui: string | null }
 export interface Catalog<T = string> { nodes: NodeDeclaration<T>[]; modules: ModuleRecord<T>[]; tools?: ToolDeclaration<T>[] }
 export interface RunNode { status: string; outputs: Record<string, string[]>; diagnostics: string[]; kind?: 'node' | 'scope'; location?: { parent_scope: string; node_id: string; round?: number; item?: number } }
-export interface Run { id: string; status: string; diagnostics: string[]; flow?: Flow; calls?: Record<string, unknown>; nodes: Record<string, RunNode>; scopes?: Record<string, { iterations: { index: number; nodes: Record<string, string> }[] }> }
+export interface Run { id: string; status: string; diagnostics: string[]; flow?: Flow; calls?: Record<string, unknown>; nodes: Record<string, RunNode>; scopes?: Record<string, { iterations: { index: number; inputs: Record<string, string[]>; nodes: Record<string, string> }[] }> }
 function responseError(result: {detail?: unknown; display_message?: DisplayText}): Error {
   return Object.assign(new Error(typeof result.detail === 'string' ? result.detail : JSON.stringify(result.detail)), result.display_message ? {displayMessage: result.display_message} : {})
 }
@@ -17,13 +17,13 @@ async function json<T>(path: string, body?: unknown, method = body === undefined
 }
 function receivedProject(project: Project): Project {
   function flowDefaults(flow: Flow): Flow {
-    return {...flow, edges: flow.edges ?? [], nodes: (flow.nodes ?? []).map(node => ({
-      ...node, parameters: node.parameters ?? {}, inputs: node.inputs ?? {},
+    return {...flow, nodes: (flow.nodes ?? []).map(node => ({
+      ...node, parameters: node.parameters ?? {}, sources: node.sources ?? {},
       ...(node.scope ? {scope: {...node.scope,
         inputs: Object.fromEntries(Object.entries(node.scope.inputs ?? {}).map(([name, port]) => [name, {...port, cardinality: port.cardinality ?? 'one', required: port.required ?? true}])),
         outputs: Object.fromEntries(Object.entries(node.scope.outputs ?? {}).map(([name, port]) => [name, {...port, cardinality: port.cardinality ?? 'one'}])),
-        input_bindings: node.scope.input_bindings ?? [], output_bindings: node.scope.output_bindings ?? [],
-        body: flowDefaults(node.scope.body ?? {nodes: [], edges: []}),
+        output_bindings: node.scope.output_bindings ?? [],
+        body: flowDefaults(node.scope.body ?? {nodes: []}),
       }} : {}),
     }))}
   }

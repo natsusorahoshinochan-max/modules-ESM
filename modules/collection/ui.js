@@ -53,7 +53,7 @@ export function register({ React, i18n }) {
     const { document, error } = useCollection(pkg, host);
     const [failure, setFailure] = React.useState('');
     async function add(type, parameters = {}) {
-      try { await host.addNode({ type: `workbench.collection.${type}`, parameters, inputs: { collection: [pkg.id] } }); }
+      try { await host.addNode({ type: `workbench.collection.${type}`, parameters, sources: { collection: [{ kind: 'package', id: pkg.id }] } }); }
       catch (error) { setFailure(error.message); }
     }
     return h('section', { 'aria-label': t("candidates") },

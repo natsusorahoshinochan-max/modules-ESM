@@ -8,7 +8,7 @@ export function register({ React }) {
     async function add() {
       try {
         const pkg = await host.createInput({ format: 'example.note', entry: 'text', files: { text: new Blob([text], { type: 'text/plain' }) } });
-        await host.addNode({ type: 'example.uppercase', parameters: {}, inputs: { note: [pkg.id] } });
+        await host.addNode({ type: 'example.uppercase', parameters: {}, sources: { note: [{ kind: 'package', id: pkg.id }] } });
         setError('');
       } catch (failure) { setError(String(failure)); }
     }

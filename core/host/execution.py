@@ -7,6 +7,7 @@ import shutil
 
 from protein_workbench_public.module_api import Call, Delivery, Outcome, Previous
 from .application import HostError
+from .flow import SCOPE_TYPES, dependencies, flow_nodes, ordered_nodes, resolve_inputs
 from .storage import receive
 
 
@@ -24,95 +25,61 @@ class ExecutionRuntime:
         self.messages.append(str(message))
 
 
-def prepare_group(app, flow, project_id, modules, *, boundary=None):
-    from .scopes import SCOPE_TYPES, declaration, validate
+def prepare_group(app, nodes, project_id, modules, *, boundary=None):
+    from .scopes import declaration, validate
     boundary = boundary or {}
-    if not isinstance(flow, dict):
-        raise HostError("Flow must be an object containing nodes and edges")
-    if not isinstance(flow.get("nodes", []), list) or not isinstance(flow.get("edges", []), list):
-        raise HostError("Flow nodes and edges must be lists")
-    if any(not isinstance(item, dict) for item in flow.get("nodes", []) + flow.get("edges", [])):
-        raise HostError("Flow nodes and edges must contain objects")
     available = {node.id: (record, node) for record, module in modules for node in module.nodes}
     tools = {tool.id: (record, tool) for record, module in modules for tool in module.tools}
-    nodes = flow.get("nodes", [])
-    edges = flow.get("edges", [])
-    by_id = {}
     selected = {}
-    for instance in nodes:
-        identifier = instance.get("id")
-        if not isinstance(identifier, str) or not identifier or identifier in by_id:
-            raise HostError(f"Invalid or duplicate flow node identity: {identifier!r}")
-        by_id[identifier] = instance
-        if isinstance(instance.get("type"), str) and instance["type"] in SCOPE_TYPES:
+    for identifier, instance in nodes.items():
+        if instance["type"] in SCOPE_TYPES:
             node = declaration(instance)
             validate(app, instance, node, project_id, modules)
             selected[identifier] = ({"settings": {}}, node)
-        elif not isinstance(instance.get("type"), str) or instance["type"] not in available:
+        elif instance["type"] not in available:
             raise HostError(f"Missing module node: {instance.get('type')}")
         else:
             selected[identifier] = available[instance["type"]]
-        if not isinstance(instance.get("parameters", {}), dict) or not isinstance(instance.get("inputs", {}), dict) or not isinstance(instance.get("tool_parameters", {}), dict):
+        if not isinstance(instance.get("parameters", {}), dict) or not isinstance(instance.get("tool_parameters", {}), dict):
             raise HostError(f"Invalid parameters or inputs for node {identifier}")
         _check_tools(instance, selected[identifier][1], tools, identifier)
         node = selected[identifier][1]
         if node.document_required and instance.get('document') is None:
             raise HostError(f'Confirm the editor document for node {identifier} before running')
         _document(app, instance.get('document'), node, project_id)
-    connections = set()
-    for edge in edges:
-        try:
-            source, target = edge["source"], edge["target"]
-            output_name, input_name = edge["source_port"], edge["target_port"]
-            output = selected[source][1].outputs[output_name]
-            accepted = selected[target][1].inputs[input_name]
-        except (KeyError, TypeError) as exc:
-            raise HostError(f"Connection refers to a missing node or port: {edge}") from exc
-        identity = (source, output_name, target, input_name)
-        if identity in connections:
-            raise HostError(f"Duplicate connection: {identity}")
-        connections.add(identity)
-        if output.format not in accepted.accepts:
-            raise HostError(f"Format {output.format!r} is not accepted by {target}.{input_name}; select an explicit conversion node")
-        if output.cardinality == "many" and accepted.cardinality == "one":
-            raise HostError(f"Cardinality mismatch: {source}.{output_name} delivers many to {target}.{input_name}")
-    for identifier, instance in by_id.items():
+    for identifier, instance in nodes.items():
         node = selected[identifier][1]
-        direct = instance.get("inputs", {})
-        if set(direct) - set(node.inputs):
+        if set(instance["sources"]) - set(node.inputs):
             raise HostError(f"Unknown input port on node {identifier}")
-        for name, port in node.inputs.items():
-            values = direct.get(name, [])
-            if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
-                raise HostError(f"Input {identifier}.{name} must contain an ordered list of package IDs")
-            incoming = [edge for edge in edges if edge["target"] == identifier and edge["target_port"] == name]
-            supplied = boundary.get((identifier, name), [])
-            for source in supplied:
-                if not set(source.accepts) <= set(port.accepts):
-                    raise HostError(f"Scope input format is not accepted by {identifier}.{name}")
-                if source.cardinality == "many" and port.cardinality == "one":
-                    raise HostError(f"Scope input cardinality mismatch: {identifier}.{name}")
-            count = len(values) + len(incoming) + len(supplied)
-            if port.required and not count:
-                raise HostError(f"Required input is missing: {identifier}.{name}")
-            if port.cardinality == "one" and count > 1:
-                raise HostError(f"Cardinality exceeded: {identifier}.{name} accepts one package")
-            for package_id in values:
-                package = app.package(package_id)
-                if package.metadata()["project_id"] != project_id:
-                    raise HostError(f"Input package {package_id} is not owned by this project; adopt it before running")
-                if package.format not in port.accepts:
-                    raise HostError(f"Package format is not accepted by {identifier}.{name}")
-    ordered = []
-    remaining = dict(by_id)
-    while remaining:
-        ready = [identifier for identifier in remaining if all(edge["source"] in ordered for edge in edges if edge["target"] == identifier)]
-        if not ready:
-            raise HostError("Flow contains a connection cycle")
-        ordered.extend(ready)
-        for identifier in ready:
-            remaining.pop(identifier)
-    return by_id, selected, edges, ordered
+        for port_name, port in node.inputs.items():
+            sources = instance["sources"].get(port_name, [])
+            target = f"{identifier}.{port_name}"
+            if port.required and not sources:
+                raise HostError(f"Required input is missing: {target}")
+            if port.cardinality == "one" and len(sources) > 1:
+                raise HostError(f"Cardinality exceeded: {target} accepts one package")
+            for source in sources:
+                if source["kind"] == "package":
+                    package = app.package(source["id"])
+                    if package.metadata()["project_id"] != project_id:
+                        raise HostError(f"Input package {source['id']} is not owned by this project; adopt it before running")
+                    formats, cardinality = (package.format,), "one"
+                elif source["kind"] == "output":
+                    try:
+                        output = selected[source["node"]][1].outputs[source["port"]]
+                    except KeyError as exc:
+                        raise HostError(f"Missing output source for {target}: {source}") from exc
+                    formats, cardinality = (output.format,), output.cardinality
+                else:
+                    outer = boundary.get(source["port"])
+                    if outer is None:
+                        raise HostError(f"Missing enclosing input for {target}: {source['port']}")
+                    formats, cardinality = outer.accepts, outer.cardinality
+                if not set(formats).issubset(port.accepts):
+                    raise HostError(f"Source format is not accepted by {target}; select an explicit conversion node")
+                if cardinality == "many" and port.cardinality == "one":
+                    raise HostError(f"Cardinality mismatch: a source delivers many packages to {target}")
+    return selected, ordered_nodes(dependencies(nodes), nodes)
 
 
 def _document(app, identity, declaration, project_id):
@@ -127,28 +94,14 @@ def _document(app, identity, declaration, project_id):
 
 
 def prepare(app, flow, project_id, modules):
-    # Identity and document shape must be unambiguous before groups can be formed.
-    if not isinstance(flow, dict):
-        raise HostError("Flow must be an object containing nodes and edges")
-    nodes, edges = flow.get("nodes", []), flow.get("edges", [])
-    if not isinstance(nodes, list) or not isinstance(edges, list) or any(not isinstance(item, dict) for item in nodes + edges):
-        raise HostError("Flow nodes and edges must be lists of objects")
-    by_id = {}
-    for node in nodes:
-        identifier = node.get("id")
-        if not isinstance(identifier, str) or not identifier or identifier in by_id:
-            raise HostError(f"Invalid or duplicate flow node identity: {identifier!r}")
-        by_id[identifier] = node
+    by_id = flow_nodes(flow)
+    upstream = dependencies(by_id)
     neighbors = {identifier: set() for identifier in by_id}
-    for edge in edges:
-        source, target = edge.get("source"), edge.get("target")
-        source_known = isinstance(source, str) and source in by_id
-        target_known = isinstance(target, str) and target in by_id
-        if not source_known and not target_known:
-            raise HostError(f"Connection has no existing endpoint: {edge}")
-        if source_known and target_known:
-            neighbors[source].add(target)
-            neighbors[target].add(source)
+    for target, parents in upstream.items():
+        for source in parents:
+            if source in neighbors:
+                neighbors[source].add(target)
+                neighbors[target].add(source)
     visited, groups, selected, ordered = set(), [], {}, []
     for identifier in by_id:
         if identifier in visited:
@@ -161,17 +114,16 @@ def prepare(app, flow, project_id, modules):
             members.add(current)
             pending.extend(neighbors[current] - members)
         visited.update(members)
-        group_nodes = [node for node in nodes if node["id"] in members]
-        group_edges = [edge for edge in edges if (isinstance(edge.get("source"), str) and edge["source"] in members) or (isinstance(edge.get("target"), str) and edge["target"] in members)]
-        group = {"nodes": [node["id"] for node in group_nodes], "diagnostics": []}
+        group_nodes = {key: node for key, node in by_id.items() if key in members}
+        group = {"nodes": list(group_nodes), "diagnostics": []}
         try:
-            _, declarations, _, sequence = prepare_group(app, {"nodes": group_nodes, "edges": group_edges}, project_id, modules)
+            declarations, sequence = prepare_group(app, group_nodes, project_id, modules)
             selected.update(declarations)
             ordered.extend(sequence)
         except HostError as exc:
             group["diagnostics"].append(str(exc))
         groups.append(group)
-    return by_id, selected, edges, ordered, groups
+    return by_id, selected, upstream, ordered, groups
 
 
 def accept(app, run, identifier, declaration, outcome, workdir, progress=()):
@@ -219,7 +171,7 @@ def accept(app, run, identifier, declaration, outcome, workdir, progress=()):
 def create_run(app, project_id, run_id):
     project = app._get("project", project_id)
     modules = app._modules()
-    by_id, selected, edges, ordered, groups = prepare(app, project["flow"], project_id, modules)
+    by_id, selected, upstream, ordered, groups = prepare(app, project["flow"], project_id, modules)
     states = {identifier: _initial_state(instance) for identifier, instance in by_id.items()}
     for group in groups:
         if group["diagnostics"]:
@@ -228,7 +180,7 @@ def create_run(app, project_id, run_id):
     run = {"id": run_id, "project_id": project_id, "status": "running", "nodes": states, "groups": groups, "diagnostics": [], "flow": project["flow"], "calls": {}, "scopes": {}}
     tools = {tool.id: (record, tool) for record, module in modules for tool in module.tools}
     app._put("run", run)
-    return run, (by_id, selected, edges, ordered, tools)
+    return run, (by_id, selected, upstream, ordered, tools)
 
 
 def _awaits_dependency(run, identifier):
@@ -237,9 +189,8 @@ def _awaits_dependency(run, identifier):
 
 
 def _initial_state(instance, location=None):
-    from .scopes import SCOPE_TYPES
     state = {"status": "pending", "outputs": {}, "diagnostics": [], "continuation": None}
-    if isinstance(instance.get("type"), str) and instance["type"] in SCOPE_TYPES:
+    if instance["type"] in SCOPE_TYPES:
         state["kind"] = "scope"
     if location is not None:
         state.update(kind="scope" if instance.get("type") in SCOPE_TYPES else "node", location=location)
@@ -280,7 +231,7 @@ def prepare_continuation(app, run, target):
     root = target
     while run["nodes"][root].get("location"):
         root = run["nodes"][root]["location"]["parent_scope"]
-    from .scopes import SCOPE_TYPES, declaration
+    from .scopes import declaration
     modules = app._modules()
     available = {node.id: (record, node) for record, module in modules for node in module.nodes}
     tools = {tool.id: (record, tool) for record, module in modules for tool in module.tools}
@@ -298,22 +249,16 @@ def prepare_continuation(app, run, target):
     # refer to already received packages, which remain readable independently.
     select(_instance_for(run, target), run["calls"].get(target))
     by_id = {node["id"]: node for node in run["flow"]["nodes"]}
-    edges = run["flow"].get("edges", [])
+    upstream = dependencies(by_id)
     candidates = {root}
     while True:
-        reachable = {edge["target"] for edge in edges if edge["source"] in candidates and _awaits_dependency(run, edge["target"])}
+        reachable = {target for target, parents in upstream.items() if candidates.intersection(parents) and _awaits_dependency(run, target)}
         if reachable <= candidates:
             break
         candidates.update(reachable)
     selected = {identifier: select(by_id[identifier], run["calls"].get(identifier)) for identifier in candidates}
-    ordered = []
-    while candidates:
-        ready = [identifier for identifier in by_id if identifier in candidates and all(edge["source"] not in candidates for edge in edges if edge["target"] == identifier)]
-        if not ready:
-            raise HostError("Original continuation flow contains a cycle")
-        ordered.extend(ready)
-        candidates.difference_update(ready)
-    return by_id, selected, edges, ordered, tools
+    ordered = ordered_nodes(upstream, (key for key in by_id if key in candidates))
+    return by_id, selected, upstream, ordered, tools
 
 
 def _execute_leaf(app, run, identifier, instance, record, declaration, inputs, available_tools, cancelled, retry_target):
@@ -418,8 +363,7 @@ class ScopeScheduler:
                         self.retry_scopes.add(identifier)
                         break
 
-    def graph(self, by_id, selected, edges, ordered, identifiers, boundary=None):
-        from .scopes import SCOPE_TYPES
+    def graph(self, by_id, selected, upstream, ordered, identifiers, boundary=None):
         boundary = boundary or {}
         for local_id in ordered:
             identifier = identifiers[local_id]
@@ -436,19 +380,12 @@ class ScopeScheduler:
                 state.update(status="cancelled", diagnostics=["Run cancelled before this node started"])
                 self.app._put("run", self.run)
                 continue
-            incoming = [edge for edge in edges if edge["target"] == local_id]
-            if any(self.run["nodes"][identifiers[edge["source"]]]["status"] != "succeeded" for edge in incoming):
+            if any(self.run["nodes"][identifiers[parent]]["status"] != "succeeded" for parent in upstream[local_id]):
                 state.update(status="blocked", diagnostics=["An upstream node did not succeed"])
                 self.app._put("run", self.run)
                 continue
             record, node = selected.get(local_id, (None, None))
-            names = set(instance.get("inputs", {})) | {name for child, name in boundary if child == local_id} | {edge["target_port"] for edge in incoming}
-            if node is not None:
-                names.update(node.inputs)
-            inputs = {name: list(instance.get("inputs", {}).get(name, [])) + list(boundary.get((local_id, name), [])) for name in names}
-            for edge in incoming:
-                source = self.run["nodes"][identifiers[edge["source"]]]
-                inputs[edge["target_port"]].extend(source["outputs"][edge["source_port"]])
+            inputs = resolve_inputs(instance, node.inputs if node else (), self.run["nodes"], identifiers, boundary)
             if is_scope:
                 self.scope(identifier, instance, node, inputs)
             else:
@@ -456,7 +393,7 @@ class ScopeScheduler:
 
     def scope(self, identifier, instance, node, inputs):
         from uuid import uuid4
-        from .scopes import SCOPE_TYPES, declaration
+        from .scopes import declaration
         run, config = self.run, instance["scope"]
         scope = run["scopes"].setdefault(identifier, {"inputs": json.loads(json.dumps(inputs)), "iterations": []})
         state = run["nodes"][identifier]
@@ -474,14 +411,8 @@ class ScopeScheduler:
         count = len(fixed[config["item_input"]]) if is_map else config["rounds"]
         by_id = {child["id"]: child for child in config["body"].get("nodes", [])}
         selected = {key: ({"settings": {}}, declaration(child)) if child["type"] in SCOPE_TYPES else self.available.get(child["type"], (None, None)) for key, child in by_id.items()}
-        edges = config["body"].get("edges", [])
-        ordered, remaining = [], set(by_id)
-        while remaining:
-            ready = [key for key in by_id if key in remaining and all(edge["source"] not in remaining for edge in edges if edge["target"] == key)]
-            if not ready:
-                raise HostError("Scope body contains a connection cycle")
-            ordered.extend(ready)
-            remaining.difference_update(ready)
+        upstream = dependencies(by_id)
+        ordered = ordered_nodes(upstream, by_id)
         all_succeeded = True
         for index in range(count):
             if self.cancelled():
@@ -503,10 +434,7 @@ class ScopeScheduler:
                 self.app._put("run", run)
             iteration = scope["iterations"][index]
             identifiers = iteration["nodes"]
-            boundary = {}
-            for binding in config.get("input_bindings", []):
-                boundary.setdefault((binding["node"], binding["port"]), []).extend(iteration["inputs"][binding["input"]])
-            self.graph(by_id, selected, edges, ordered, identifiers, boundary)
+            self.graph(by_id, selected, upstream, ordered, identifiers, iteration["inputs"])
             children = [run["nodes"][child_id] for child_id in identifiers.values()]
             iteration["status"] = _terminal_status(children)
             if iteration["status"] != "succeeded":
@@ -546,8 +474,8 @@ class ScopeScheduler:
 
 
 def execute(app, run, prepared, cancelled, retry_target=None):
-    by_id, selected, edges, ordered, available_tools = prepared
+    by_id, selected, upstream, ordered, available_tools = prepared
     scheduler = ScopeScheduler(app, run, available_tools, cancelled, retry_target)
-    scheduler.graph(by_id, selected, edges, ordered, {key: key for key in by_id})
+    scheduler.graph(by_id, selected, upstream, ordered, {key: key for key in by_id})
     run["status"] = _terminal_status(run["nodes"].values())
     return app._put("run", run)

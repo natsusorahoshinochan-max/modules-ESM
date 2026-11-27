@@ -202,7 +202,7 @@ export function register({ React, i18n }) {
         h('p',null,t("region", {"0": analysis.region===null?t("label_90"):Array.isArray(analysis.region)?analysis.region.map(positionName).join(', '):t("label_91")})),
         h('p',null,t("label_92", {"0": analysis.statistics.count, "1": analysis.statistics.mean, "2": analysis.statistics.minimum, "3": analysis.statistics.maximum})),
         h('details',null,h('summary',null,t("original_scores")),h('table',null,h('tbody',null,analysis.input_values.map((value,i)=>h('tr',{key:i},h('td',null,analysis.positions?.[i]?positionName(analysis.positions[i]):i+1),h('td',null,String(value)))))))))
-      :h('button',{disabled:host.readOnly,onClick:async()=>{try{await host.addNode({type:'workbench.analyze_metrics',inputs:{metrics:[pkg.id]},parameters:{}})}catch(error){setError(error.message)}}},t("add_metric_analysis_node")))
+      :h('button',{disabled:host.readOnly,onClick:async()=>{try{await host.addNode({type:'workbench.analyze_metrics',sources:{metrics:[{kind:'package',id:pkg.id}]},parameters:{}})}catch(error){setError(error.message)}}},t("add_metric_analysis_node")))
   }
   return {
     editors:[{node:'workbench.analyze_metrics',component:Editor}],

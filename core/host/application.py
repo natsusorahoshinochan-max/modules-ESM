@@ -185,7 +185,7 @@ class Workbench:
         for record in records:
             if record["available"] and not record["enabled"]:
                 loaded.append((record, load(record["entry_point"], package_path=record.get("package_path"), installed_paths=paths)))
-        from .scopes import SCOPE_TYPES
+        from .flow import SCOPE_TYPES
         existing = {node.id for _, declaration in loaded for node in declaration.nodes} | SCOPE_TYPES
         existing_tools = {tool.id for _, declaration in loaded for tool in declaration.tools}
         for node in module.nodes:
@@ -259,7 +259,7 @@ class Workbench:
             return {"nodes": [node_record(module, node) for _, module in loaded for node in module.nodes], "interactions": [{"id": item.id, "module_id": module.id, "inputs": {name: {"accepts": list(port.accepts), "required": port.required, "cardinality": port.cardinality} for name, port in item.inputs.items()}, "parameters": item.parameters} for _, module in loaded for item in module.interactions], "modules": records, "tools": [tool_record(module, tool) for _, module in loaded for tool in module.tools]}
 
     def create_project(self, name):
-        return self._put("project", {"id": uuid4().hex, "name": name, "flow": {"nodes": [], "edges": []}, "layout": {}})
+        return self._put("project", {"id": uuid4().hex, "name": name, "flow": {"nodes": []}, "layout": {}})
 
     def list_projects(self):
         return [self.get_project(record["id"]) for record in self._records("project") if not record.get("tutorial")]
@@ -283,11 +283,9 @@ class Workbench:
                         record["role"] = "input"
                         received.append(record)
                         identities[key] = record["id"]
-                    from .scopes import walk_nodes
-                    for node in walk_nodes(project["flow"], strict=True):
-                        node["inputs"] = {port: [identities[key] for key in keys] for port, keys in node.get("inputs", {}).items()}
-                        if node.get('document'):
-                            node['document'] = identities[node['document']]
+                    from .flow import package_references
+                    for owner, key in package_references(project["flow"]):
+                        owner[key] = identities[owner[key]]
                     with self._connect() as connection:
                         for record in received:
                             self._write(connection, "package", record)
@@ -304,24 +302,14 @@ class Workbench:
         with self._project_operation([source_id]), self._draft_lock:
             source = self._get("project", source_id)
             project = {"id": uuid4().hex, "name": name, "flow": deepcopy(source["flow"] if flow is None else flow), "layout": deepcopy(source["layout"] if layout is None else layout)}
-            from .scopes import walk_nodes
-            nodes = list(walk_nodes(project["flow"], strict=True))
-            if any(not isinstance(node.get("inputs", {}), dict) for node in nodes):
-                raise HostError("Flow nodes must have input mappings")
+            from .flow import package_references
+            references = list(package_references(project["flow"]))
             if input_packages is not None and (not isinstance(input_packages, list) or any(not isinstance(key, str) for key in input_packages)):
                 raise HostError("Copy input_packages must be a list of package IDs")
             requested = list(input_packages or [])
             if not source.get("tutorial"):
                 requested.extend(record["id"] for record in self.list_packages(source_id) if record.get("role") == "input")
-            for node in nodes:
-                if node.get('document') is not None:
-                    if not isinstance(node['document'], str):
-                        raise HostError('Editor document must be a package ID')
-                    requested.append(node['document'])
-                for keys in node.get("inputs", {}).values():
-                    if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
-                        raise HostError("Direct inputs must be lists of package IDs")
-                    requested.extend(keys)
+            requested.extend(owner[key] for owner, key in references)
             received = []
             identities = {}
             try:
@@ -333,11 +321,8 @@ class Workbench:
                     record["role"] = "input"
                     received.append(record)
                     identities[key] = record["id"]
-                for node in nodes:
-                    if node.get('document'):
-                        node['document'] = identities[node['document']]
-                    for port, keys in node.get("inputs", {}).items():
-                        node["inputs"][port] = [identities[key] for key in keys]
+                for owner, key in references:
+                    owner[key] = identities[owner[key]]
                 with self._connect() as connection:
                     for record in received:
                         self._write(connection, "package", record)
@@ -350,10 +335,9 @@ class Workbench:
 
     def get_project(self, project_id):
         project = self._get("project", project_id)
-        from .scopes import SCOPE_TYPES, walk_nodes
+        from .flow import SCOPE_TYPES, walk_nodes
         available = {node["id"] for node in self.catalog()["nodes"]} | SCOPE_TYPES
-        nodes = walk_nodes(project["flow"])
-        requested = {node["type"] for node in nodes if isinstance(node, dict) and isinstance(node.get("type"), str)}
+        requested = {node["type"] for node in walk_nodes(project["flow"])}
         project["missing_modules"] = sorted(requested - available)
         project["running"] = self._project_running(project_id)
         return project
@@ -368,8 +352,12 @@ class Workbench:
             raise
 
     def save_project(self, project_id, flow, layout):
+        from .flow import package_references
         with self._project_operation([project_id], mutable=[project_id]):
             project = self._get("project", project_id)
+            for owner, key in package_references(flow):
+                if self.package(owner[key]).metadata()["project_id"] != project_id:
+                    raise HostError("Flow inputs must belong to this project; adopt them first")
             project.update(flow=flow, layout=layout)
             self._put("project", project)
         return self.get_project(project_id)
