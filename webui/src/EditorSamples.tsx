@@ -1,4 +1,5 @@
-import type { PackageInfo, PortSource } from '@protein-workbench/module-ui'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { EditorContext, PackageInfo, PortSource } from '@protein-workbench/module-ui'
 import { callPath } from './flow-model'
 import type { Run } from './host-client'
 import { i18n } from './i18n'
@@ -42,4 +43,54 @@ export function sampleBatches(
     }
   }
   return choices
+}
+
+export interface GuardedEditorContext extends EditorContext {
+  update(change: Parameters<EditorContext['update']>[0], isCurrent?: () => boolean): Promise<void>
+}
+
+interface Props {
+  ports: Record<string, SampleSource[]>
+  inputNames: Record<string, string>
+  context: GuardedEditorContext
+  disabled: boolean
+  children: (context: EditorContext) => ReactNode
+}
+
+export function EditorSamples({ ports, inputNames, context, disabled, children }: Props) {
+  const [selection, setSelection] = useState<Record<string, string>>({})
+  const generation = useRef(0)
+  const mounted = useRef(false)
+  useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const epoch = generation.current
+  const inputs = {...context.inputs}
+  const controls: ReactNode[] = []
+  for (const [port, groups] of Object.entries(ports)) {
+    const batches = groups.map(({source, label, batches}, i) => {
+      if (source.kind === 'package') {
+        const pkg = inputs[port]?.packages.find(item => item.id === source.id)
+        return pkg ? [pkg] : undefined
+      }
+      const key = JSON.stringify([port, i])
+      const batch = batches.find(item => item.id === selection[key])
+      controls.push(<label key={key}>{inputNames[port]} · {label}
+        <select disabled={disabled || !batches.length} value={batch?.id ?? ''} onChange={e => {
+          const value = e.target.value
+          generation.current++
+          setSelection(previous => ({...previous, [key]:value}))
+        }}>
+          <option value="">{t(batches.length ? 'choose' : 'prepare')}</option>
+          {batches.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>)
+      return batch?.packages
+    })
+    inputs[port] = {...inputs[port], samples:batches.every(batch => batch !== undefined) ? structuredClone(batches.flatMap(batch => batch ?? [])) : []}
+  }
+  const currentIds = JSON.stringify(Object.entries(inputs).map(([port, input]) => [port, input.samples.map(pkg => pkg.id)]))
+  const liveIds = useRef(currentIds)
+  useLayoutEffect(() => { liveIds.current = currentIds }, [currentIds])
+  const editor = { ...context, inputs, update: (change: Parameters<EditorContext['update']>[0]) =>
+    context.update(change, () => mounted.current && epoch === generation.current && currentIds === liveIds.current) }
+  return <>{controls.length > 0 && <fieldset><legend>{t('sample')}</legend>{controls}</fieldset>}{children(editor)}</>
 }

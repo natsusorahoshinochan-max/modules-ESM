@@ -7,6 +7,10 @@ const messages = {
     "zh-CN": "模块声明的操作或查看器标识重复",
     "en": "Module UI declares duplicate action or viewer IDs"
   },
+  "sample_ports_require_parameter_editor": {
+    "zh-CN": "{0}：编辑样本选择器只适用于节点参数面板",
+    "en": "{0}: sample ports require a node parameter panel"
+  },
   "more_than_one_configuration_editor_declares_the": {
     "zh-CN": "同一节点只能声明一个配置编辑器",
     "en": "More than one configuration editor declares the same node"
@@ -32,6 +36,12 @@ export async function loadExtensions(modules: ModuleRecord<DisplayText>[]): Prom
     const result = entry.register({ React, i18n })
     extensions.resultActions.push(...(result.resultActions ?? []).map(item => ({ ...item, component: localized(item.component), installation_id: module.installation_id })))
     extensions.actions.push(...(result.actions ?? []).map(item => ({ ...item, component: localized(item.component), installation_id: module.installation_id })))
+    for (const editor of result.editors ?? []) {
+      const { node, samplePorts, inline, workspace } = editor
+      if (samplePorts && (inline || workspace)) {
+        throw new Error(t("sample_ports_require_parameter_editor", {"0": node}))
+      }
+    }
     extensions.editors.push(...(result.editors ?? []).map(item => ({ ...item, component: localized(item.component), installation_id: module.installation_id })))
     extensions.viewers.push(...(result.viewers ?? []).map(item => ({ ...item, component: localized(item.component), installation_id: module.installation_id })))
   }

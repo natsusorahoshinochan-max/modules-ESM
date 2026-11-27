@@ -166,6 +166,7 @@ export function register({ React, i18n }) {
 
 `EditorProps.context` 提供项目、节点、参数快照、有序来源 `sources` 和已确认的 `document`。模块通过 `onChange` 或 `context.update` 提交新参数。载体在接收时复制参数，同一参数快照及其嵌套引用保持稳定。
 
+每个 `context.inputs[port]` 提供固定绑定的 `packages` 和可选交付 `available`。普通节点参数面板的编辑器声明 `samplePorts: ['端口名']` 后，可通过 `samples` 取得用于本次预览的有序数据包。内联或独立工作区编辑器自行管理预览交互。固定来源提供明确绑定的包，动态来源由用户选取已交付样本。样本选择属于编辑会话。模块将用户确认的匹配规则或具体对象选择保存为节点参数，解释这些参数时使用实际传入的 `Call.inputs`。
 
 编辑器保留尚未接受的本地文本时，可调用 `onDraftChange()` 标记未保存编辑而保持已接受参数。无效 JSON 控件须通过 `setCustomValidity` 阻止保存，修正或收到实际新值后清除有效性错误；有效输入只调用 `onChange` 提交参数。同一次输入事件不要先通知草稿变更再提交参数，以免使用已经过期的编辑上下文。
 

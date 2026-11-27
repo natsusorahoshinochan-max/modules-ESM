@@ -47,7 +47,7 @@ export interface EditorContext {
   readonly parameters: Record<string, unknown>
   readonly sources: Record<string, PortSource[]>
   readonly document?: PackageInfo
-  readonly inputs: Record<string, { packages: PackageInfo[]; available?: {package: PackageInfo; label: string}[]; unavailable?: string }>
+  readonly inputs: Record<string, { packages: PackageInfo[]; samples: PackageInfo[]; available?: {package: PackageInfo; label: string}[]; unavailable?: string }>
   readonly host: ModuleHost
   update(change: EditorUpdate): Promise<void>
 }
@@ -65,10 +65,14 @@ export interface ModuleActionProps { host: ModuleHost }
 export interface ResultActionProps { host: ModuleHost; packages: readonly PackageInfo[] }
 export interface EditorProps { context: EditorContext; parameters: Record<string, unknown>; onChange(parameters: Record<string, unknown>): void; onDraftChange?(): void; onClose?(): void; readOnly: boolean }
 export interface ViewerProps { package: PackageInfo; host: ModuleHost }
+export type NodeEditor = { node: string; component: React.ComponentType<EditorProps> } & (
+  | { inline?: false; workspace?: undefined; samplePorts?: string[] }
+  | { inline?: boolean; workspace?: { title: DisplayText; openLabel?: DisplayText }; samplePorts?: never }
+)
 export interface Extensions {
   resultActions?: { id: string; name: DisplayText; component: React.ComponentType<ResultActionProps> }[]
   actions?: { id: string; name: DisplayText; component: React.ComponentType<ModuleActionProps> }[]
-  editors?: { inline?: boolean; node: string; component: React.ComponentType<EditorProps>; workspace?: { title: DisplayText; openLabel?: DisplayText } }[]
+  editors?: NodeEditor[]
   viewers?: { id: string; name: DisplayText; formats: string[]; defaultFor?: string[]; component: React.ComponentType<ViewerProps> }[]
 }
 export interface ModuleEntry {

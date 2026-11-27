@@ -509,7 +509,7 @@ import { ModuleManagement } from './ModuleManagement'
 import { WorkflowCanvas, CanvasToolPicker } from './WorkflowCanvas'
 import { ScopeEditor } from './ScopeEditor'
 import { callPath, connectEdge, copySelectedNodes, declarationFor, disconnectEdge, filterSources, fixedInputs, flowAt, removeNodes, replaceFlow, setPortSources } from './flow-model'
-import { sampleBatches, type SampleSource } from './EditorSamples'
+import { EditorSamples, sampleBatches, type GuardedEditorContext, type SampleSource } from './EditorSamples'
 import { PortSources } from './PortSources'
 
 class ExtensionBoundary extends Component<{ children: ReactNode; onReturn?: () => void }, { error: string }> {
@@ -552,7 +552,7 @@ export default function App() {
   const [resultCall, setResultCall] = useState('')
   const [useTarget, setUseTarget] = useState('')
   const [usePort, setUsePort] = useState('')
-  const [workspace, setWorkspace] = useState<{ editor: NonNullable<LoadedExtensions['editors']>[number]; context: EditorContext } | null>(null)
+  const [workspace, setWorkspace] = useState<{ editor: NonNullable<LoadedExtensions['editors']>[number]; context: GuardedEditorContext } | null>(null)
   const workspaceDirty = useRef(false)
   const workspaceToken = useRef<symbol | null>(null)
   const workspaceInteractions = useRef(new Set<string>())
@@ -1079,7 +1079,7 @@ export default function App() {
     nodeSamples.set(node.id, groups)
     return groups
   }
-  function editorContext(node: FlowNode, workspaceSession?: symbol): EditorContext {
+  function editorContext(node: FlowNode, workspaceSession?: symbol): GuardedEditorContext {
     const session = projectSession.current, revision = draftRevision.current, projectId = project!.id
     const path = scopePath
     const declaration = declarationFor(node, catalog)
@@ -1133,11 +1133,15 @@ export default function App() {
         const unavailable = missing.length ? t("selected_packages_are_unavailable", {0:missing.join(', ')})
           : dynamic ? t("connected_input_requires_a_delivered_package_selected")
           : !ids.length ? t("no_delivered_package_is_selected_for", {0:port, 1:input.required ? t('required_suffix') : ''}) : undefined
-        return [port, structuredClone({packages:selected, available, unavailable})]
+        return [port, structuredClone({packages:selected, samples:dynamic ? [] : selected, available, unavailable})]
       })),
-      async update(update: EditorUpdate) {
+      async update(update: EditorUpdate, isCurrent = () => true) {
         const parameters = update.parameters ? structuredClone(update.parameters) : undefined
-        currentTarget()
+        function check() {
+          if (!isCurrent()) throw new Error(t("editor_draft_changed_preview_the_current_node"))
+          return currentTarget()
+        }
+        check()
         const edits = structuredClone(update.sources ?? {})
         let document = node.document
         let receivedPackage: PackageInfo | undefined
@@ -1153,7 +1157,7 @@ export default function App() {
           // Package acceptance writes to the host. Pure workflow edits commit to
           // the local draft immediately so the next Save sees the accepted edit.
           if ((await client.project(projectId)).running) throw new Error(t("project_is_running_wait_before_accepting_edits"))
-          currentTarget()
+          check()
           const delivery = update.delivery ?? update.document!
           if ('interaction' in delivery && !temporaryInteractions.current.has(delivery.interaction)) throw new Error(t("preview_has_ended_create_a_new_preview"))
           if ('port' in delivery) {
@@ -1166,7 +1170,7 @@ export default function App() {
             const received = 'interaction' in delivery ? await client.acceptInteraction(delivery.interaction, delivery.output) : await client.createInput(projectId, delivery.input)
             try {
               if ((await client.project(projectId)).running) throw new Error(t("project_is_running_wait_before_accepting_edits"))
-              currentTarget()
+              check()
               receivedPackage = received
               if ('port' in delivery) edits[delivery.port] = [{kind:'package', id:received.id}]
               else {
@@ -1326,6 +1330,7 @@ export default function App() {
             }
             const renderEditor = (current: EditorContext) => Editor && <Editor context={current} parameters={current.parameters}
               readOnly={locked} onChange={(parameters: Record<string, unknown>) => {
+                if (editor?.samplePorts?.length) { void current.update({parameters}).catch(fail); return }
                 try { currentEditorTarget(); updateNode(node.id, {parameters}) } catch (failure) { fail(failure) }
               }} onDraftChange={() => {
                 try { currentEditorTarget(); markDirty(true); setNotice('') } catch (failure) { fail(failure) }
@@ -1335,7 +1340,12 @@ export default function App() {
               {node.scope ? <button onClick={() => navigateScope([...scopePath,node.id])}>{t("open_subflow")}</button>
                 : editor?.workspace || editor?.inline ? null
                 : Editor ? <ExtensionBoundary key={node.id + editor.installation_id}>
-                  {renderEditor(context)}
+                  {editor.samplePorts?.length ? <EditorSamples key={JSON.stringify(node.sources)}
+                    context={context} disabled={locked}
+                    ports={Object.fromEntries(editor.samplePorts.map(port => [port, samplesFor(node)[port] ?? []]))}
+                    inputNames={Object.fromEntries(Object.entries(declaration?.inputs ?? {}).map(([port, input]) => [port, input.name ?? port]))}>
+                    {renderEditor}
+                  </EditorSamples> : renderEditor(context)}
                 </ExtensionBoundary>
                 : <ParameterFields schema={declaration?.parameters ?? {}} value={node.parameters} disabled={locked} onChange={parameters => updateNode(node.id, {parameters})}/>}
               {Object.entries(declaration?.tools ?? {}).map(([slot, contract]) => {

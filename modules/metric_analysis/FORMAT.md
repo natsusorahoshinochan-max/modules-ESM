@@ -1,8 +1,10 @@
 # Existing metric analysis
 
 Install `modules.metric_analysis:module`. Add **Analyze metrics** (or click
-**Add metric analysis node** from a result viewer), bind explicit delivered
-packages on `metrics`, and choose **Read metrics** in the node editor. The input may contain several packages. Choose the displayed
+**Add metric analysis node** from a result viewer). Connect the desired outputs
+or fix delivered packages on `metrics`. Select a delivered sample for each
+connected source in the editor and choose **Read metrics**. Samples are local to
+editing. The input may contain several packages. Choose the displayed
 object/context, reference, existing evaluation or generation method, metric and
 stochastic sample. For a positional metric, select individual actual chain,
 author-number and insertion-code checkboxes; chain controls narrow the displayed
@@ -46,11 +48,26 @@ scientific tools or generate missing metric values.
 
 ## Parameters and inspection
 
-`selections` is a nonempty ordered array. Each entry has `input` (zero-based index
-in the explicit `metrics` port package list), the complete selector returned by
-`workbench.inspect_metrics`, and optional `region` (nonempty unique actual
-`{chain, author_number, insertion_code}` positions). The interaction's selectors
-use these concrete source-specific fields:
+`selections` is a nonempty ordered array. The module provides two selection modes.
+
+- **Comparisons**. Choose a metric across matching candidates. Each rule records
+  `mode: "comparisons"`, the metric name, full method descriptor, comparison
+  region for both subject and reference, unit, meaning and reference policy.
+  `reference: {"kind":"current"}` uses the unique reference among the matching
+  comparisons supplied in this run. A changed reference or candidate can have
+  a newly allocated ID. `{"kind":"fixed","id":"…"}` selects one specific
+  reference object across those comparisons. The analysis produces one record
+  per matching candidate in input order. Zero matches, ambiguity between
+  matching references, repeated candidate/reference comparisons, and
+  unavailable selected values stop the operation. Inspection evaluates the
+  same rules on the chosen samples and displays any ambiguities.
+- **Exact result**. Each entry contains `mode: "exact"`, `input` (zero-based
+  position in the ordered input packages) and `selector`. An optional `region`
+  lists unique actual `{chain, author_number, insertion_code}` positions for a
+  positional metric. Use a fixed package input to read its exact original
+  record on repeated runs.
+
+The exact selector contains the source-specific fields returned by inspection.
 
 - Evaluation scalars and independent confidence: `object`, `origin: "evaluation"`,
   `evaluation` (assigned evaluation ID), `metric`.
@@ -64,7 +81,7 @@ use these concrete source-specific fields:
 
 The editor manages these selectors internally. It displays descriptive labels,
 actual methods, regions and sample numbers. `workbench.inspect_metrics` accepts
-only the explicitly supplied packages and returns choices with actual positions,
+the explicitly selected samples and returns exact choices and comparison rules with actual positions,
 unit and meaning. A candidate whose necessary values or correspondence cannot be
 read remains listed with `unavailable` containing the specific reason; unrelated
 valid candidates remain selectable. Existing unavailable selections can be removed
