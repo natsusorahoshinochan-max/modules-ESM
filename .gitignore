@@ -12,11 +12,7 @@ keys/
 *.egg-info/
 build/
 dist/
-frontend/node_modules/
-webui/node_modules/
+node_modules/
 __pycache__/
 *.py[cod]
 remote/
-modules/*/ui/build/
-
-modules/sequence_edit/node_modules/
