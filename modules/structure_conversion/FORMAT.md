@@ -12,12 +12,12 @@ The converter independently reads the [published prediction format](../folding/F
 
 ## Comparison execution and installation dependency
 
-The C-only consumer reads this structure record independently and constructs `StructureInput`, reads its independent reference with `read_comparison_input`, then calls `compare` from `modules.structure_comparison.api`. It requires the comparison module installed from the `protein-workbench` distribution, which also ships this conversion module in this repository. It imports no prediction producer code. A separately distributed consumer reusing these APIs must declare `protein-workbench` as an installation dependency.
+The converted-structure consumer (`workbench.compare_structure`) reads this structure record independently and constructs `StructureInput`, reads its independent reference with `read_comparison_input`, then calls `compare` from `modules.structure_comparison.api`. It requires the comparison module installed from the `protein-workbench` distribution, which also ships this conversion module in this repository. It imports no prediction producer code. A separately distributed consumer reusing these APIs must declare `protein-workbench` as an installation dependency.
 
 The consumer uses the TM-align operation with independently selectable complete, chain or discontinuous residue scopes and delivers `workbench.comparison`. Method limits, output files, metric meanings and result viewer are maintained in the [comparison format](../structure_comparison/FORMAT.md).
 
 ## Application path
 
-Add **导入结构**, **转换预测结构** and **比较转换结构** nodes. Select the reference PDB or mmCIF in the import node, connect its output to the comparison reference, and connect the converted prediction to the subject. Save and run. Open the comparison result from its node; the comparison module provides the overlay viewer.
+Add **Import structure**, **Convert prediction** and **Compare converted structures** nodes. Select the reference PDB or mmCIF in the import node, connect its output to the comparison reference, and connect the converted prediction to the subject. Save and run. Open the comparison result from its node; the comparison module provides the overlay viewer.
 
-For direct prediction comparison, use **比较结构**. The converted-structure consumer requires the explicit conversion node for its subject.
+For direct prediction comparison, use **Compare structures**. The converted-structure consumer requires the explicit conversion node for its subject.

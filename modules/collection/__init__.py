@@ -65,7 +65,7 @@ def extract_structures(call, runtime):
         raise ValueError('Structure extraction has no parameters; select collection items first')
     package = call.inputs['collection'][0]
     document = read_collection(package)
-    from modules.structure_io import parse, atoms
+    from modules.structure_io import parse, atoms, structure_track_fields
     files, objects, identities = {}, [], set()
     for index, item in enumerate(document['items']):
         if runtime.cancelled:
@@ -86,25 +86,19 @@ def extract_structures(call, runtime):
             copyfileobj(reader,writer)
         descriptor['file'] = key
         files[key] = key
-        # Preserve other object file references by mapping all remaining source files.
-        mapping = {}
-        for offset,(original,copied) in enumerate(source['files'].items()):
-            target = f'original/{index}/{offset}'
-            destination = runtime.workdir/target
-            destination.parent.mkdir(parents=True,exist_ok=True)
-            with package.open(copied) as reader,destination.open('wb') as writer:
-                copyfileobj(reader,writer)
-            files[target] = target
-            mapping[original] = target
         atom_key = f'structures/{index}.atoms.json'
         structure = parse(path.read_bytes(), descriptor['format'])
         if len(structure) != 1:
             raise ValueError('Each selected structure must contain one explicit conformation')
         (runtime.workdir/atom_key).write_text(json.dumps(atoms(structure),allow_nan=False))
         files[atom_key] = atom_key
-        obj = {key:obj[key] for key in ('id','label','sequence','positions') if key in obj} | {'structure':descriptor,'atoms':atom_key}
-        obj['collection_source'] = {'format':source['format'],'entry':source['entry'],'files':mapping,'original_object':deepcopy(item['object'])}
-        objects.append(obj)
+        if source['format'] == 'workbench.esm3_generation':
+            from modules.generation.joint import generated_structure_fields
+            fields = generated_structure_fields(obj, structure)
+        else:
+            fields = structure_track_fields(obj)
+        fields.update({key: obj[key] for key in ('id', 'label', 'input') if key in obj})
+        objects.append(dict(fields, structure=descriptor, atoms=atom_key))
     if runtime.cancelled:
         return Outcome(status='cancelled')
     (runtime.workdir/'manifest.json').write_text(json.dumps({'objects':objects},allow_nan=False))
@@ -143,6 +137,8 @@ def extract_sequences(call, runtime):
                 if not isinstance(position, dict) or type(position.get('sequence_index')) is not int or position['sequence_index'] != index:
                     raise ValueError('Supplied positions must follow the complete sequence order')
                 output = {'sequence_index': index}
+                if 'id' in position:
+                    output['id'] = position['id']
                 fields = {'chain', 'author_number', 'insertion_code'}
                 source = position.get('source', {})
                 correspondence = position if fields & position.keys() or 'label_position' in position else source.get('position', {})

@@ -6,7 +6,7 @@
 
 模块提供一个无参数工厂，返回 `Module`。工厂声明节点、配置字段和可选的浏览器入口；配置保存在应用数据目录中，与节点计算参数分开。一个模块的 `nodes` 可声明多个节点。
 
-用户在应用中选择 wheel 文件并填写 `包名.模块名:工厂名`，点击 `Install package`。应用使用后端 Python 将所选 wheel 离线安装到数据目录的独立包目录，只安装该包；其 `Requires-Dist` 中的依赖须已由部署者装入后端环境。已有环境包可用 `Register module` 登记同一公共工厂。安装成功后默认启用。禁用保留设置；卸载删除登记及应用拥有的包目录。随载体发行的官方模块可重新登记其公开入口。安装失败清理本次目录并报告具体原因。 独立安装可以共享 PEP 420 namespace；已有安装占用的普通 Python 包，以及与已有 namespace 重名的候选普通父包，会在加载工厂前拒绝。HTTP 客户端上传使用 `POST /api/module-packages?filename=所选文件名&entry_point=公开工厂`，携带 `Content-Type: application/octet-stream` 和 `X-Workbench-Module-Package: wheel`；应用界面自动填写。登记已有环境包的 `POST /api/modules` 使用 `application/json`。
+用户在应用中选择 wheel 文件并填写 `包名.模块名:工厂名`，点击 `Install file`（中文界面为“安装文件”）。应用使用后端 Python 将所选 wheel 离线安装到数据目录的独立包目录，只安装该包；其 `Requires-Dist` 中的依赖须已由部署者装入后端环境。已有环境包可用 `Load installed module`（中文界面为“载入已安装模块”）登记同一公共工厂。安装成功后默认启用。禁用保留设置；卸载删除登记及应用拥有的包目录。随载体发行的官方模块可重新登记其公开入口。安装失败清理本次目录并报告具体原因。 独立安装可以共享 PEP 420 namespace；已有安装占用的普通 Python 包，以及与已有 namespace 重名的候选普通父包，会在加载工厂前拒绝。HTTP 客户端上传使用 `POST /api/module-packages?filename=所选文件名&entry_point=公开工厂`，携带 `Content-Type: application/octet-stream` 和 `X-Workbench-Module-Package: wheel`；应用界面自动填写。登记已有环境包的 `POST /api/modules` 使用 `application/json`。
 
 模块声明的环境字段是凭据、已有模型路径、服务地址或程序位置等字符串。`Module.settings` 以字段名映射说明文字，或映射 `{ "type": "string", "title": "显示名称", "secret": true }`；`secret` 字段在界面中遮蔽显示。载体按声明展示并保存用户值，通过 `Call.settings` 及工具的构造入口提供给所属模块。
 
@@ -73,19 +73,22 @@ def module():
 
 ## 子流程与轮次
 
-流程仍由 `nodes` 和 `edges` 组成，每层连线保持有向无环。载体保留 `host.map`、`host.repeat` 两个节点类型，模块不能注册同名节点。节点的直接输入继续写入 `inputs`；边界配置在 `scope` 中：
+流程的 `nodes` 包含同一层的节点。节点的 `sources` 为每个输入端口保存有序来源清单。固定包使用 `{"kind":"package","id":"包 ID"}`，同层节点输出使用 `{"kind":"output","node":"节点 ID","port":"输出端口"}`，子流程内部引用外层输入使用 `{"kind":"boundary","port":"边界端口"}`。每个来源按交付顺序展开为包，运行按清单顺序传入 `Call.inputs`。普通连线从输出来源导出，每层构成有向无环图。载体提供的 `host.map` 和 `host.repeat` 通过 `scope` 声明边界，例如
 
 ```json
 {
   "id": "each",
   "type": "host.map",
-  "inputs": {"items": ["已采用的包 ID"]},
+  "parameters": {},
+  "sources": {"items": [{"kind":"package","id":"已采用的包 ID"}]},
   "scope": {
     "inputs": {"items": {"accepts": ["my_lab.binary"], "cardinality": "many", "required": false}},
     "outputs": {"result": {"format": "my_lab.binary", "cardinality": "many"}},
     "item_input": "items",
-    "body": {"nodes": [{"id": "copy", "type": "my_lab.copy_file"}], "edges": []},
-    "input_bindings": [{"input": "items", "node": "copy", "port": "source"}],
+    "body": {"nodes": [{
+      "id": "copy", "type": "my_lab.copy_file", "parameters": {},
+      "sources": {"source": [{"kind":"boundary","port":"items"}]}
+    }]},
     "output_bindings": [{"output": "result", "node": "copy", "port": "result"}]
   }
 }
@@ -118,9 +121,9 @@ import type { ModuleEntry, ModuleActionProps, EditorProps, ViewerProps } from '@
 
 类型文件通过作者项目的 `node_modules` 解析；React 19 与 `@types/react` 19 是该包的 peer dependencies。完整作者样例见 `examples/typescript_module/`，其 `tsconfig.json` 使用标准 NodeNext 解析及严格类型检查。编译后仅保留模块自身代码，类型导入被移除。
 
-仓库前端也使用这个 npm 包；`webui/.npmrc` 的 `install-links=true` 将本地包复制到前端的 `node_modules`，公共声明集中维护在包内的 `index.d.ts`。
+公共声明集中维护在前端公共包内的 `index.d.ts`。
 
-`Module.ui` 指向模块包附带的浏览器 ES 模块文件。该文件导出 `runtime = { react: 19 }` 和 `register({ React, i18n })`，返回操作入口 `actions`、节点参数编辑器 `editors` 或格式查看器 `viewers`。
+`Module.ui` 指向模块包附带的浏览器 ES 模块文件。该文件导出 `runtime = { react: 19 }` 和 `register({ React, i18n })`，返回操作入口 `actions`、结果页操作 `resultActions`、节点参数编辑器 `editors` 或格式查看器 `viewers`。
 
 显示名称使用 `DisplayText`：单语言字符串，或 `{ "zh-CN": "预测结构", "en": "Predict structure" }`。模块、节点、工具、端口、工具槽的 `name`，参数与设置的 `title`、参数 `enumLabels`，以及界面操作、查看器名称和工作区标题均支持此类型。缺少当前语言时依次采用英文、中文；单语言字符串按原样显示。标识、格式、枚举值、默认值和文件内容保持原值。
 
@@ -143,7 +146,7 @@ export function register({ React, i18n }) {
 
 紧凑编辑器声明 `editors: [{node, component, inline: true}]`，直接显示于节点正文；普通编辑器在参数展开区显示。
 
-参数声明可提供 `title`、`type`、`nullable`、`default`、`enum`、`enumLabels`、`advanced`、`properties`、`additionalProperties`、`items` 和 `prefixItems`，由载体呈现对应控件；显示分组与标题不改变参数值。查看器可用 `defaultFor: [format]` 指定默认内容展示；用户选择其他查看器后尊重其选择。
+参数声明可提供 `title`、`type`、`nullable`、`default`、`enum`、`enumLabels`、`advanced`、`properties`、`additionalProperties`、`items` 和 `prefixItems`，由载体呈现对应控件；显示分组与标题不改变参数值。查看器可用 `defaultFor: [format]` 声明其默认适用的格式。
 
 需要展开工作区的编辑器声明 `editors: [{node, component, workspace: {title, openLabel}}]`。载体在节点上提供打开按钮，保持画布挂载并在其上展开编辑器；模块接收 `onClose()` 返回入口。模块管理本地草稿、预览及撤销，完成时调用一次 `context.update`，成功后调用 `onClose`；取消时释放自己的预览并直接返回。工作区内 `onDraftChange` 仅登记离开提醒，不修改节点或使当前上下文过期。关闭工作区时载体取消该工作区正在执行的预览和临时文件读取，并释放已返回的预览；模块未传取消信号时同样执行。
 
@@ -151,13 +154,19 @@ export function register({ React, i18n }) {
 
 载体传入自己安装的 React 19 实例。模块使用这个实例创建元素和调用 hooks；构建模块时将 React 作为共享依赖，产物只保留传入的运行时引用。其他浏览器依赖由模块打包进自己的入口文件。
 
-操作入口通过 `host.createInput` 上传文件并创建输入包，使用 `host.addNode` 和 `host.connect` 编辑流程。查看器通过 `host.readFile` 读取包内文件。同一格式可声明多个具有唯一 `id` 的查看器；载体按查看器 ID 排序，默认使用第一项，用户可手动切换。打开另一包时恢复默认；当前查看器被禁用或卸载时使用剩余默认项，切换只影响展示。编辑器接收节点参数、`onChange` 及下面的 `context`；界面遵守 `readOnly` 状态。各接口的参数以公共类型声明为准。
+操作入口通过 `host.createInput` 上传文件并创建输入包，使用 `host.addNode` 和 `host.connect` 编辑流程。查看器通过 `host.readFile` 读取包内文件。同一格式可声明多个具有唯一 `id` 的查看器；载体按“用户已选项 → 声明 `defaultFor` 匹配当前格式的查看器 → 按查看器 ID 排序的首项”顺序确定当前查看器，用户可手动切换。打开另一包时恢复默认；当前查看器被禁用或卸载时按同一优先顺序回退，切换只影响展示。
+
+### 结果页模块操作
+
+`Extensions.resultActions` 声明 `{id, name, component}` 条目，组件接收公开的 `ResultActionProps {host, packages}`。载体在所选结果旁的折叠区中渲染各个操作，并将该结果作为 `packages` 列表传入。模块自行管理显式输入选择、格式、参数与结果展示，并通过 `host.preview` 调用命名临时交互。结果页操作随模块目录/扩展快照发布，运行期间仍可进行只读查看；修改操作遵守常规项目锁。切换项目会卸载结果页操作并结束其临时交互；模块在读取展示数据后应取消挂起请求并释放返回的预览句柄。编辑器接收节点参数、`onChange` 及下面的 `context`；界面遵守 `readOnly` 状态。各接口的参数以公共类型声明为准。
 
 操作绑定发起时的项目会话；切换项目后，旧操作的编辑请求会拒绝。`await host.addNode(...)` 完成后，后续 `addNode` 或 `connect` 调用可立即使用已添加的节点。
 
 ## 节点编辑上下文与临时交互
 
-`EditorProps.context` 提供当前 `projectId`、`nodeId`、`parameters`、直接 `bindings`、相关 `edges`，以及按端口排列的 `inputs`。`parameters` 是独立、递归只读的已接受参数快照；参数未替换时，同一对象及嵌套引用保持稳定。模块通过 `onChange` 或 `context.update` 提交独立的新参数，载体在接收时复制，异步更新在首次等待前固定参数内容。每个输入含明确绑定的 `packages`，以及连接的上游已有成功交付 `available: [{package,label}]`，供模块让用户明确选择；载体不自动采用这些候选或执行上游。未选择已交付包或绑定包缺失时，`unavailable` 给出原因。`context.document` 提供节点已确认的独立编辑成果。
+`EditorProps.context` 提供项目、节点、参数快照、有序来源 `sources` 和已确认的 `document`。模块通过 `onChange` 或 `context.update` 提交新参数。载体在接收时复制参数，同一参数快照及其嵌套引用保持稳定。
+
+每个 `context.inputs[port]` 提供固定绑定的 `packages` 和可选交付 `available`。普通节点参数面板的编辑器声明 `samplePorts: ['端口名']` 后，可通过 `samples` 取得用于本次预览的有序数据包。内联或独立工作区编辑器自行管理预览交互。固定来源提供明确绑定的包，动态来源由用户选取已交付样本。样本选择属于编辑会话。模块将用户确认的匹配规则或具体对象选择保存为节点参数，解释这些参数时使用实际传入的 `Call.inputs`。
 
 编辑器保留尚未接受的本地文本时，可调用 `onDraftChange()` 标记未保存编辑而保持已接受参数。无效 JSON 控件须通过 `setCustomValidity` 阻止保存，修正或收到实际新值后清除有效性错误；有效输入只调用 `onChange` 提交参数。同一次输入事件不要先通知草稿变更再提交参数，以免使用已经过期的编辑上下文。
 
@@ -165,7 +174,7 @@ export function register({ React, i18n }) {
 
 `context.host.preview(id, inputs, parameters, {signal})` 返回 `{id, data, outputs}`；`inputs` 是端口到输入列表的映射；每项为明确包 ID，或 `{interaction: 预览ID, output: 输出名}`。后者必须属于同一项目且符合输入格式；载体在新交互开始时完整复制临时文件，因此后续取消源预览不会破坏新交互。各历史预览独立释放，取消信号可省略。`host.readPreviewFile(id, output, key, {signal})` 读取命名输出的临时文件，可省略取消信号，对应 `GET /api/interactions/{id}/file?output=...&key=...`；文件键只在该输出交付清单内解析。取消时同时中止文件读取并调用 `cancelPreview(id)` 结束预览，释放等待已开始的读取结束或中断。确认采用也等待活动读取结束。HTTP 接受文件后仍保留预览，显式取消才释放；`context.update` 在节点更新成功后自动取消该预览，接收失败时保留草稿和预览供重试。取消正在执行的处理函数时先传递取消信号，待函数返回后才删除工作目录；迟到结果不能再被采用。
 
-`context.update({parameters})` 更新当前节点参数草稿。`context.update({delivery: {interaction: 预览ID, output: 输出名, port: 输入端口}, replaceConnections: [输入端口]})` 先完整接收该预览的实际文件，再把输入绑定与明确替换的连线一次更新。也可传入 `delivery: {input: {format, entry, files}, port}` 接收界面生成的文件。直接修改绑定使用 `inputs`；恢复或调整输入连接时，`connections` 提供指向当前节点且属于 `replaceConnections` 端口的完整替代连线。载体按公开端口声明核对连接、格式和基数。
+`context.update({parameters})` 更新当前节点参数草稿。`context.update({sources: {端口名: 来源清单}})` 一次替换指定端口的全部来源，空清单清除该端口。`context.update({delivery: {interaction: 预览ID, output: 输出名, port: 输入端口}})` 接收文件并以新包替换目标端口的来源。界面生成的文件使用 `delivery: {input: {format, entry, files}, port}`。载体按端口声明核对来源、格式和基数。
 
 节点更新核对发起时的项目会话、目标节点、编辑草稿和运行锁；过期操作或文件接收失败保留原节点。模块捕获本次操作的 `context` 并维护自己的显示请求顺序，防止旧响应覆盖后续界面编辑。确认仅标记未保存，流程与布局由用户手动保存。具体编辑模块及独立消费格式见 [序列与条件编辑](../modules/sequence_edit/FORMAT.md)。
 
@@ -185,23 +194,17 @@ workbench_notes:module
 workbench_note_consumer:module
 ```
 
-使用 `New note` 操作输入文本并添加 `Uppercase note` 节点，再添加 `Count note characters` 节点。在端口连接区将前者的 `note` 输出连到后者的 `note` 输入，保存并运行。结果包可通过查看器或文件下载入口读取，重开项目后仍可访问。
+使用 `Add note input and uppercase node` 操作输入文本创建数据包并添加 `Uppercase note` 节点，再添加 `Count note characters` 节点。在画布上拖线将前者的 `note` 输出端口连到后者的 `note` 输入端口，保存并运行。结果包可通过查看器或文件下载入口读取，重开项目后仍可访问。
 
 生产者发行包为 `workbench-notes-producer`，消费者发行包为 `workbench-note-consumer`。消费者仅依赖载体公共接口，依据生产者公开的 `example.note` 格式独立解析输入。两者的格式说明和样例分别位于 `examples/external_module/src/workbench_notes/` 与 `examples/independent_consumer/src/workbench_note_consumer/` 下的 `FORMAT.md`、`sample/`。
 
 模块包使用标准 Python 构建配置将工厂代码、浏览器入口及格式资源一并安装。登记和设置保存在应用数据目录，重启应用后继续读取。
 
-## 发行包隔离验证
+## 独立编辑成果与端口名称
 
-运行实际分发包的接入验证：
+`Node.document_format` 声明编辑成果格式。模块使用 `context.update({document:{interaction,output}})` 接收一次已预览的成果，载体将包 ID 保存为流程节点的 `document`，保留输入绑定和连线。需要先确认编辑成果才能运行的节点声明 `document_required=True`，载体在连通组启动前检查。执行入口通过 `Call.document` 读取成果包；允许无成果运行的节点可收到 `None`。工作区重开通过 `context.document` 读取。模块决定如何输出该内容；选择新输入及编辑算法由模块处理。项目复制同时复制成果文件并更新引用。
 
-```bash
-.venv/bin/python -m pytest tests/test_installed_modules.py -q
-```
-
-测试需要 Python 构建工具、Node.js、npm 及依赖源访问。它在临时副本中构建载体和两个独立模块的 wheel，将正常依赖下载到 wheelhouse 后，在全新虚拟环境中离线安装，并执行 `pip check`。子进程使用 `python -I` 隔离源码导入。
-
-生产者交付数据后，测试注销并卸载生产者，删除构建源码及执行工作目录，再安装消费者，验证已有包的读取、计算、保存和重新打开。 官方预测与比较的隔离测试保留单体载体发行包，在临时安装环境中仅移除预测生产模块目录，再用全新的 `python -I` 进程检查生产模块无法导入，并验证采用、ZIP 与两种比较路径。类型验证从已安装的载体 wheel 打包 npm 包，在仓库外的独立 TypeScript 作者项目中安装；删除 Python 安装环境和原始 tarball 后执行严格编译。
+`InputPort.name` 和 `OutputPort.name` 提供可选的用户可读名称，画布优先显示该名称；连线继续使用端口标识。格式兼容性只按 `accepts`/`format` 判断。
 
 ## 工具插槽
 
@@ -209,40 +212,14 @@ workbench_note_consumer:module
 
 流程节点的 `tools` 按位置名称保存所选实现 ID；`tool_parameters` 按相同位置保存参数字典。载体检查所选实现仍存在且声明相同约定 ID，将可调用对象注入 `Call.tools`，把选择 ID 提供给 `Call.tool_choices`。未安装或已禁用的实现不能执行；保存的选择仍保留。节点通过自己的公开约定解释请求、结果、错误及取消和续算，不枚举实现。
 
-独立结构比较入口为 `modules.structure_comparison:module`；参考输入、结果包和明确复用接口见 [比较格式](../modules/structure_comparison/FORMAT.md)。该消费者直接读取预测格式，查看叠合只需要结果包内的双方完整结构、对齐和全部原子坐标。
-
-完整实例为 `modules.folding:module`：调用约定见 [预测工具插槽](../modules/folding/TOOL.md)，独立数据读取说明与样例见 [预测格式](../modules/folding/FORMAT.md)。
-
-显式转换及独立目标格式消费者见 `modules.structure_conversion:module` 的 [格式与接入说明](../modules/structure_conversion/FORMAT.md)，其比较执行明确依赖 `protein-workbench` 分发包提供的比较公共入口。
+插槽示例见 `modules.folding:module`：调用约定见 [预测工具插槽](../modules/folding/TOOL.md)，独立数据读取说明与样例见 [预测格式](../modules/folding/FORMAT.md)。
 
 ## 本地子进程工具
 
 需要机器资源互斥的本地 Adapter 可调用仅依赖标准库的公共入口 `protein_workbench_public.worker_process.run_worker(command, *, cwd, log_path, cancelled, label)`。`command` 为可执行文件及参数列表，`cancelled` 为读取取消状态的无参数函数，`label` 用于错误显示。正常退出后返回；非零退出时报告退出码及日志末尾的具体原因，取消时等待进程清理后报告错误。模块自行准备配置文件并读取结果文件；资源与进程约束见 [本地模型](local-models.md)。
 
-结构读取、真实位置选择、提取、坐标变换与格式导出入口为 `modules.structure_io:module`，公开 Python 能力、安装依赖和独立格式见 [完整结构格式](../modules/structure_io/FORMAT.md)。模块直接读取包内坐标文件，通用载体只负责交付、持久化及 ZIP。
+## 官方格式与公共复用入口
 
-### Result-page module actions
-
-`Extensions.resultActions` declares `{id, name, component}` entries using public
-`ResultActionProps {host, packages}`. The host renders each action in a collapsed section beside the selected result
-and supplies that result as the package list. Modules own explicit input
-selection, their formats, parameters and result display; `host.preview` calls a
-named temporary interaction. Result actions are published with their module
-catalog/extensions snapshot. They remain available during a run for read-only
-viewing; mutation methods enforce the ordinary project lock. Project changes
-unmount the action and end its temporary interactions. Modules cancel pending
-requests and release returned preview handles after reading display data.
-
-The installed filtering module exposes filtering through its canvas node.
-
-### 独立编辑成果与端口名称
-
-`Node.document_format` 声明编辑成果格式。模块使用
-`context.update({document:{interaction,output}})` 接收一次已预览的成果，
-载体将包 ID 保存为流程节点的 `document`，保留输入绑定和连线。
-执行入口通过 `Call.document` 读取该包；没有成果时为 `None`。
-工作区重开通过 `context.document` 读取。模块决定如何输出该内容；
-选择新输入及编辑算法由模块处理。项目复制同时复制成果文件并更新引用。
-
-`InputPort.name` 和 `OutputPort.name` 提供可选的用户可读名称，画布优先显示该名称；
-连线继续使用端口标识。格式兼容性只按 `accepts`/`format` 判断。
+- `modules.structure_comparison:module` 提供独立结构比较，参考输入、结果包和公开复用接口见 [比较格式](../modules/structure_comparison/FORMAT.md)。
+- `modules.structure_conversion:module` 提供显式结构转换与目标格式比较，公开接口及安装依赖见 [转换格式与接入说明](../modules/structure_conversion/FORMAT.md)。
+- `modules.structure_io:module` 提供结构读取、真实位置选择、提取、坐标变换与格式导出，公开 Python 能力、安装依赖与完整结构格式见 [完整结构格式](../modules/structure_io/FORMAT.md)。

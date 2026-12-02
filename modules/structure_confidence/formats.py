@@ -17,9 +17,14 @@ def read_evaluations(package):
         structure = obj.get('structure', {})
         if structure.get('format') not in ('pdb', 'mmcif') or structure.get('file') not in package.files:
             raise ValueError('Confidence object requires its original structure file')
+    evaluation_ids = set()
     for evaluation in evaluations:
         if not isinstance(evaluation, dict) or evaluation.get('object_id') not in ids:
             raise ValueError('Confidence evaluation refers to an unknown object')
+        identity = evaluation.get('id')
+        if not isinstance(identity, str) or not identity or identity in evaluation_ids:
+            raise ValueError('Confidence evaluation records require distinct identities')
+        evaluation_ids.add(identity)
         if evaluation.get('origin') != 'independent_existing_geometry':
             raise ValueError('Expected an independent existing-geometry evaluation')
         if not isinstance(evaluation.get('method'), str) or not evaluation['method'] or evaluation.get('reference') is not None:

@@ -235,7 +235,7 @@ export function register({ React, i18n }) {
     const h=React.createElement, [name,setName]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
     const pkg=context.inputs.file?.packages[0];
     React.useEffect(()=>{let active=true;setName('');if(pkg)context.host.readFile(pkg.id,pkg.entry).then(b=>b.text()).then(JSON.parse).then(d=>{if(active)setName(d.name??t("file_selected"))}).catch(e=>{if(active)setError(i18n.error(e))});return()=>{active=false}},[pkg?.id]);
-    async function select(e){const file=e.target.files?.[0];if(!file)return;setBusy(true);setError('');try{const format=/\.pdb$/i.test(file.name)?'pdb':/\.(cif|mmcif)$/i.test(file.name)?'mmcif':null;if(!format)throw new Error(t("choose_a_pdb_or_mmcif_file"));await context.update({delivery:{port:'file',input:{format:'workbench.structure_file',entry:'manifest.json',files:{'manifest.json':new Blob([JSON.stringify({name:file.name,file:'original',format})]),original:file}}},replaceConnections:['file']});setName(file.name)}catch(e){setError(i18n.error(e))}finally{setBusy(false)}}
+    async function select(e){const file=e.target.files?.[0];if(!file)return;setBusy(true);setError('');try{const format=/\.pdb$/i.test(file.name)?'pdb':/\.(cif|mmcif)$/i.test(file.name)?'mmcif':null;if(!format)throw new Error(t("choose_a_pdb_or_mmcif_file"));await context.update({delivery:{port:'file',input:{format:'workbench.structure_file',entry:'manifest.json',files:{'manifest.json':new Blob([JSON.stringify({name:file.name,file:'original',format})]),original:file}}}});setName(file.name)}catch(e){setError(i18n.error(e))}finally{setBusy(false)}}
     return h('section',null,name&&h('span',{className:'inline-file-name',title:name},name),h('label',{className:'inline-file-picker'},busy?t("loading"):name?t("replace_file"):t("choose_pdb_mmcif"),h('input',{type:'file',accept:'.pdb,.cif,.mmcif',disabled:readOnly||busy,onChange:select})),h('details',null,h('summary',null,t("conformation")),h('select',{'aria-label':t("conformation"),disabled:readOnly||busy,value:parameters.models==='all'||parameters.models===undefined?'all':'one',onChange:e=>onChange({...parameters,models:e.target.value==='all'?'all':1})},h('option',{value:'all'},t("all")),h('option',{value:'one'},t("by_number"))),parameters.models!=='all'&&parameters.models!==undefined&&h('input',{type:'number','aria-label':t("conformation_number"),step:1,value:parameters.models,disabled:readOnly||busy,onChange:e=>onChange({...parameters,models:Number(e.target.value)})})),error&&h('p',{role:'alert'},error));
   }
   function OperationEditor({context,parameters,onChange,readOnly,operation}) {
@@ -277,7 +277,7 @@ export function register({ React, i18n }) {
     async function exportSelection() {
       if (host.readOnly) return;
       try {
-        await host.addNode({ type: 'workbench.export_structure', inputs: { structures: [pkg.id] }, parameters: { object, format, ...(selected.length ? { atoms: selected } : {}) } });
+        await host.addNode({ type: 'workbench.export_structure', sources: { structures: [{ kind: 'package', id: pkg.id }] }, parameters: { object, format, ...(selected.length ? { atoms: selected } : {}) } });
         setError(t("export_node_added"));
       } catch (failure) { setError(i18n.error(failure)); }
     }
@@ -290,7 +290,7 @@ export function register({ React, i18n }) {
           parameters.rotation = rotation;
           parameters.translation = translation;
         }
-        await host.addNode({ type: `workbench.${kind}_structure`, inputs: { structures: [pkg.id] }, parameters });
+        await host.addNode({ type: `workbench.${kind}_structure`, sources: { structures: [{ kind: 'package', id: pkg.id }] }, parameters });
         setError(t("node_added"));
       } catch (failure) { setError(i18n.error(failure)); }
     }

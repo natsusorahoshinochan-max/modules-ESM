@@ -25,15 +25,19 @@ def read_analysis(package):
     """Read independently of producer modules and source projects."""
     with package.open(package.entry) as reader:
         document = json.load(reader)
-    if not isinstance(document.get('sources'), list) or not isinstance(document.get('analyses'), list):
-        raise ValueError('Analysis requires source descriptions and analyses')
-    for source in document['sources']:
-        if source.get('entry') not in source.get('files', {}):
-            raise ValueError('Analysis source requires its original entry')
-        for key in source['files'].values():
-            with package.open(key):
-                pass
+    if not isinstance(document.get('analyses'), list):
+        raise ValueError('Analysis requires an array of analysis records')
+    identities = set()
     for analysis in document['analyses']:
+        identity = analysis.get('id')
+        if not isinstance(identity, str) or not identity or identity in identities:
+            raise ValueError('Analysis requires distinct nonempty record identities')
+        identities.add(identity)
+        if not isinstance(analysis.get('files'), dict):
+            raise ValueError('Analysis requires an attachment map')
+        for key in analysis['files'].values():
+            if key not in package.files:
+                raise ValueError('Analysis attachment is missing')
         values = analysis.get('input_values')
         if not isinstance(values, list) or not values or not all(finite(v) for v in values):
             raise ValueError('Analysis requires finite existing input values')

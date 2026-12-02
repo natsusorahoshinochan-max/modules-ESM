@@ -10,18 +10,6 @@ const messages = {
     "zh-CN": "请输入新的输出名称及数据格式",
     "en": "Enter a new output name and its format"
   },
-  "the_child_input_must_accept_every_declared": {
-    "zh-CN": "内部节点需接受此输入声明的所有格式",
-    "en": "The child input must accept every declared input format"
-  },
-  "a_many_input_requires_a_many_child": {
-    "zh-CN": "请连接可接收多个数据包的输入，或选为逐项输入",
-    "en": "A many input requires a many child input; select the per-item input for single-package processing"
-  },
-  "this_input_binding_already_exists": {
-    "zh-CN": "此输入连接已存在",
-    "en": "This input binding already exists"
-  },
   "output_format_and_cardinality_must_match_map": {
     "zh-CN": "输出格式和数量不匹配；逐项处理会收集多个输出",
     "en": "Output format and cardinality must match; Map collects a many output"
@@ -199,7 +187,7 @@ const t = i18n.translator(messages)
 import { useState } from 'react'
 import type { FlowNode, Scope } from '@protein-workbench/module-ui'
 import type { Catalog } from './host-client'
-import { declarationFor } from './flow-model'
+import { declarationFor, filterSources, setPortSources } from './flow-model'
 
 export function ScopeEditor({ node, catalog, disabled, onChange }: { node: FlowNode; catalog: Catalog; disabled: boolean; onChange(scope: Scope): void }) {
   const scope = node.scope!
@@ -222,18 +210,21 @@ export function ScopeEditor({ node, catalog, disabled, onChange }: { node: FlowN
     if (!name || !format || scope.outputs[name]) { setError(t("enter_a_new_output_name_and_its")); return }
     apply({...scope, outputs:{...scope.outputs,[name]:{format,cardinality:outputMany?'many':'one'}}}); setOutputName(''); setOutputFormat('')
   }
+  const inputBindings = scope.body.nodes.flatMap(child => Object.entries(child.sources).flatMap(([port, sources]) =>
+    sources.flatMap((source, index) => source.kind === 'boundary' ? [{input: source.port, node: child.id, port, index}] : [])))
   function addInputBinding() {
-    const outer = scope.inputs[inputLink.input], inner = inputTarget?.inputs[inputLink.port]
-    if (!outer || !inner || !outer.accepts.every(format => inner.accepts.includes(format))) { setError(t("the_child_input_must_accept_every_declared")); return }
-    const isItem = node.type === 'host.map' && scope.item_input === inputLink.input
-    if (!isItem && outer.cardinality === 'many' && inner.cardinality === 'one') { setError(t("a_many_input_requires_a_many_child")); return }
-    if (scope.input_bindings.some(binding => binding.input === inputLink.input && binding.node === inputLink.node && binding.port === inputLink.port)) { setError(t("this_input_binding_already_exists")); return }
-    apply({...scope,input_bindings:[...scope.input_bindings,inputLink]})
+    const target = scope.body.nodes.find(child => child.id === inputLink.node)
+    const sources = target?.sources[inputLink.port] ?? []
+    try {
+      const body = setPortSources(scope.body, catalog, inputLink.node, inputLink.port,
+        [...sources, {kind: 'boundary', port: inputLink.input}], {scopeNode: node})
+      apply({...scope, body})
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)) }
   }
   function addOutputBinding() {
     const outer = scope.outputs[outputLink.output], inner = outputSource?.outputs[outputLink.port]
     if (!outer || !inner || outer.format !== inner.format || (outer.cardinality === 'one' && (inner.cardinality === 'many' || node.type === 'host.map'))) { setError(t("output_format_and_cardinality_must_match_map")); return }
-    if (scope.output_bindings.some(binding => binding.output === outputLink.output && binding.node === outputLink.node && binding.port === outputLink.port)) { setError(t("this_output_binding_already_exists")); return }
+    if (scope.output_bindings.some(binding => binding.output === outputLink.output && (outer.cardinality === 'one' || (binding.node === outputLink.node && binding.port === outputLink.port)))) { setError(t("this_output_binding_already_exists")); return }
     apply({...scope,output_bindings:[...scope.output_bindings,outputLink]})
   }
   return <details className="scope-editor" aria-label={t("subflow_settings")}><summary>{t("subflow_settings")}</summary>
@@ -242,7 +233,7 @@ export function ScopeEditor({ node, catalog, disabled, onChange }: { node: FlowN
     <datalist id={`formats-${node.id}`}>{formats.map(format => <option key={format} value={format} />)}</datalist>
     <details open><summary>{t("inputs_and_outputs")}</summary><div className="scope-columns"><fieldset disabled={disabled}><legend>{t("input")}</legend>
       {Object.entries(scope.inputs).map(([name, port]) => <div className="scope-port" key={name}><strong>{name}</strong> · {port.accepts.join(', ')} · {t(port.cardinality)}{port.required ? ' · '+t('required') : ''}
-        <button aria-label={t("remove_input", {"0": name})} onClick={() => { const { [name]: removed, ...inputs }=scope.inputs; void removed; const {[name]: old, ...feedback}=scope.feedback??{}; void old; apply({...scope,inputs,input_bindings:scope.input_bindings.filter(binding=>binding.input!==name),...(node.type==='host.map'?{item_input:scope.item_input===name?'':scope.item_input}:{feedback})}) }}>{t("delete")}</button></div>)}
+        <button aria-label={t("remove_input", {"0": name})} onClick={() => { const { [name]: removed, ...inputs }=scope.inputs; void removed; const {[name]: old, ...feedback}=scope.feedback??{}; void old; apply({...scope,inputs,body:filterSources(scope.body, source => source.kind !== 'boundary' || source.port !== name),...(node.type==='host.map'?{item_input:scope.item_input===name?'':scope.item_input}:{feedback})}) }}>{t("delete")}</button></div>)}
       <label>{t("input_name")}<input value={inputName} onChange={event=>setInputName(event.target.value)} /></label><label>{t("formats_comma_separated")}<input list={`formats-${node.id}`} value={inputFormats} onChange={event=>setInputFormats(event.target.value)} /></label>
       <label className="inline-check"><input type="checkbox" checked={inputMany} onChange={event=>setInputMany(event.target.checked)} />  {t("multiple_packages")}</label><label className="inline-check"><input type="checkbox" checked={input必填} onChange={event=>setInput必填(event.target.checked)} />  {t("required")}</label><button onClick={addInput}>{t("add_input")}</button>
     </fieldset><fieldset disabled={disabled}><legend>{t("output")}</legend>
@@ -253,7 +244,7 @@ export function ScopeEditor({ node, catalog, disabled, onChange }: { node: FlowN
       <select aria-label={t("boundary_input")} value={inputLink.input} onChange={event=>setInputLink({...inputLink,input:event.target.value})}><option value="">{t("subflow_input")}</option>{Object.keys(scope.inputs).map(port=><option key={port}>{port}</option>)}</select>
       <select aria-label={t("input_binding_child")} value={inputLink.node} onChange={event=>setInputLink({...inputLink,node:event.target.value,port:''})}><option value="">{t("child_node")}</option>{scope.body.nodes.map((child,index)=><option key={child.id} value={child.id}>{index+1}: {declarationFor(child,catalog)?.name??child.type}</option>)}</select>
       <select aria-label={t("node_input")} value={inputLink.port} onChange={event=>setInputLink({...inputLink,port:event.target.value})}><option value="">{t("node_input")}</option>{Object.keys(inputTarget?.inputs??{}).map(port=><option key={port}>{port}</option>)}</select><button onClick={addInputBinding}>{t("connect_input")}</button>
-      <ul>{scope.input_bindings.map((binding,index)=><li key={index}>{binding.input} → {scope.body.nodes.findIndex(child=>child.id===binding.node)+1}:{binding.port} <button aria-label={t("remove_input_connection", {"0": index+1})} onClick={()=>apply({...scope,input_bindings:scope.input_bindings.filter((_,i)=>i!==index)})}>{t("disconnect")}</button></li>)}</ul>
+      <ul>{inputBindings.map((binding,index)=><li key={index}>{binding.input} → {scope.body.nodes.findIndex(child=>child.id===binding.node)+1}:{binding.port} <button aria-label={t("remove_input_connection", {"0": index+1})} onClick={()=>apply({...scope,body:filterSources(scope.body, (source, child, port) => !(child.id === binding.node && port === binding.port && source.kind === 'boundary' && source.port === binding.input))})}>{t("disconnect")}</button></li>)}</ul>
     </fieldset><fieldset disabled={disabled}><legend>{t("node_output")}</legend>
       <select aria-label={t("output_binding_child")} value={outputLink.node} onChange={event=>setOutputLink({...outputLink,node:event.target.value,port:''})}><option value="">{t("child_node")}</option>{scope.body.nodes.map((child,index)=><option key={child.id} value={child.id}>{index+1}: {declarationFor(child,catalog)?.name??child.type}</option>)}</select>
       <select aria-label={t("node_output_2")} value={outputLink.port} onChange={event=>setOutputLink({...outputLink,port:event.target.value})}><option value="">{t("node_output_2")}</option>{Object.keys(outputSource?.outputs??{}).map(port=><option key={port}>{port}</option>)}</select>

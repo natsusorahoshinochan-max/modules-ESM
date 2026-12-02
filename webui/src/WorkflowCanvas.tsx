@@ -14,34 +14,6 @@ const messages = {
     "zh-CN": "选项",
     "en": "Options"
   },
-  "the_port_no_longer_exists": {
-    "zh-CN": "端口已不存在",
-    "en": "The port no longer exists"
-  },
-  "a_node_cannot_connect_to_itself": {
-    "zh-CN": "不能连接节点自身",
-    "en": "A node cannot connect to itself"
-  },
-  "incompatible_formats_add_a_conversion_node": {
-    "zh-CN": "端口格式不兼容，请使用明确的转换节点",
-    "en": "Incompatible formats; add a conversion node"
-  },
-  "this_input_accepts_one_data_package": {
-    "zh-CN": "此输入只接受一个数据包",
-    "en": "This input accepts one data package"
-  },
-  "this_connection_already_exists": {
-    "zh-CN": "这条连接已存在",
-    "en": "This connection already exists"
-  },
-  "this_input_already_has_data_or_a": {
-    "zh-CN": "此输入已有数据或连线",
-    "en": "This input already has data or a connection"
-  },
-  "this_connection_would_create_a_cycle": {
-    "zh-CN": "此连接会形成循环",
-    "en": "This connection would create a cycle"
-  },
   "connect_an_input_to_an_output": {
     "zh-CN": "请连接一个输入和一个输出",
     "en": "Connect an input to an output"
@@ -208,10 +180,10 @@ const messages = {
   }
 };
 const t = i18n.translator(messages)
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Edge, Flow, FlowNode } from '@protein-workbench/module-ui'
 import type { Catalog } from './host-client'
-import { declarationFor } from './flow-model'
+import { connectionProblem, declarationFor, flowEdges } from './flow-model'
 
 type Position = { x: number; y: number }
 type View = Position & { scale: number }
@@ -280,29 +252,8 @@ export function CanvasToolPicker({ value, options, label, disabled = false, onCh
   </div>
 }
 
-/** Check only public port declarations and graph topology; scientific validation belongs to modules. */
-export function connectionProblem(flow: Flow, catalog: Catalog, edge: Edge, replacingIndex?: number): string {
-  const source = flow.nodes.find(node => node.id === edge.source), target = flow.nodes.find(node => node.id === edge.target)
-  const output = declarationFor(source, catalog)?.outputs[edge.source_port], input = declarationFor(target, catalog)?.inputs[edge.target_port]
-  if (!source || !target || !output || !input) return t("the_port_no_longer_exists")
-  if (source.id === target.id) return t("a_node_cannot_connect_to_itself")
-  if (!input.accepts.includes(output.format)) return t("incompatible_formats_add_a_conversion_node")
-  if (input.cardinality === 'one' && output.cardinality === 'many') return t("this_input_accepts_one_data_package")
-  const edges = flow.edges.filter((_, index) => index !== replacingIndex)
-  if (edges.some(item => sameEdge(item, edge))) return t("this_connection_already_exists")
-  if (input.cardinality === 'one' && ((target.inputs?.[edge.target_port]?.length ?? 0) > 0 || edges.some(item => item.target === edge.target && item.target_port === edge.target_port))) return t("this_input_already_has_data_or_a")
-  const pending = [edge.target], visited = new Set<string>()
-  while (pending.length) {
-    const id = pending.pop()!
-    if (id === edge.source) return t("this_connection_would_create_a_cycle")
-    if (visited.has(id)) continue
-    visited.add(id)
-    edges.filter(item => item.source === id).forEach(item => pending.push(item.target))
-  }
-  return ''
-}
-
 export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, selectedSource, onSource, onTarget, onMove, onMoveMany, onDisconnect, onConnect, onDelete, onCopy, onAdd, renderNode, renderNodeSummary, renderNodeResult }: Props) {
+  const edges = useMemo(() => flowEdges(flow), [flow])
   const stage = useRef<HTMLDivElement>(null)
   const origins = useRef<Record<string, Position>>({})
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
@@ -377,7 +328,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
     setSelectedEdge(null)
     wirePointer.current = null
     setWire(null)
-  }, [flow.edges])
+  }, [edges])
   useEffect(()=>{if(disabled) cancel()},[disabled])
   useEffect(()=>{
     const release=()=>{setSpace(false);cancel()};window.addEventListener('blur',release)
@@ -413,7 +364,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
   function startWire(event:ReactPointerEvent,socket:Socket) {
     if(disabled||event.button!==0)return
     event.preventDefault();event.stopPropagation();stage.current?.focus()
-    const incoming=flow.edges.map((edge,index)=>({edge,index})).filter(item=>item.edge.target===socket.node&&item.edge.target_port===socket.port)
+    const incoming=edges.map((edge,index)=>({edge,index})).filter(item=>item.edge.target===socket.node&&item.edge.target_port===socket.port)
     const candidate=socket.side==='input'?(incoming.length===1?incoming[0]:incoming.find(item=>item.index===selectedEdge)):undefined
     if(socket.side==='input'&&incoming.length>1&&!candidate){setNotice(t("select_the_connection_to_reconnect_first"));return}
     const fixed:Socket=candidate?{node:candidate.edge.source,port:candidate.edge.source_port,side:'output'}:socket
@@ -452,7 +403,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
       if(disabled||!moved)return
       if(target){const reason=problem(active.fixed,target,active.original);if(reason){setNotice(reason+t("original_connection_kept"));return}
         const edge=edgeFor(active.fixed,target)
-        if(active.original!==undefined&&sameEdge(edge,flow.edges[active.original]))return
+        if(active.original!==undefined&&sameEdge(edge,edges[active.original]))return
         if(onConnect)void Promise.resolve().then(()=>onConnect(edge,active.original)).then(()=>setNotice(t("connection_updated"))).catch(error=>setNotice(String(error)))
         else setNotice(t("select_an_output_port_then_an_input"))
       }else if(active.original!==undefined&&at(event)?.closest('.canvas-viewport')&&!at(event)?.closest('.canvas-node,.canvas-overlay')){onDisconnect(active.original);setNotice(t("connection_removed"))}
@@ -466,7 +417,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
   const minimapNodes=flow.nodes.map(node=>({id:node.id,...positions[node.id],height:nodeHeight(node.id)}))
   const bounds={left:Math.min(0,...minimapNodes.map(node=>node.x)),top:Math.min(0,...minimapNodes.map(node=>node.y)),right:Math.max(800,...minimapNodes.map(node=>node.x+WIDTH)),bottom:Math.max(500,...minimapNodes.map(node=>node.y+node.height))}
   return <div className="canvas-workspace">
-    <div className="canvas-tools"><button disabled={disabled||!onAdd} onClick={()=>setLibrary(open=>!open)} aria-expanded={library}>{t("add_node")}</button><button onClick={()=>fit()}>{t("fit_view")} <small>⇧ F</small></button><span className="canvas-count">{flow.nodes.length}  {t("nodes")} {flow.edges.length}  {t("connections")}</span></div>
+    <div className="canvas-tools"><button disabled={disabled||!onAdd} onClick={()=>setLibrary(open=>!open)} aria-expanded={library}>{t("add_node")}</button><button onClick={()=>fit()}>{t("fit_view")} <small>⇧ F</small></button><span className="canvas-count">{flow.nodes.length}  {t("nodes")} {edges.length}  {t("connections")}</span></div>
     <div className={'canvas-viewport'+(tool==='pan'||space?' canvas-panning':'')+(placement?' canvas-placing':'')} ref={stage} tabIndex={0} aria-label={t("node_canvas")}
       style={{backgroundSize:`${24*view.scale}px ${24*view.scale}px`,backgroundPosition:`${view.x}px ${view.y}px`}}
       onPointerDown={event=>begin(event)} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel}
@@ -485,7 +436,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
       }} onKeyUp={event=>{if(event.key===' ')setSpace(false)}}>
       <div className="canvas-surface" style={{transform:`translate(${view.x}px,${view.y}px) scale(${view.scale})`}}>
         <svg className="canvas-wires" width="1" height="1" aria-label={t("port_connections")}>
-          {flow.edges.map((edge,index)=>{
+          {edges.map((edge,index)=>{
             if(!positions[edge.source]||!positions[edge.target])return null
             const a=anchor({node:edge.source,port:edge.source_port,side:'output'}),b=anchor({node:edge.target,port:edge.target_port,side:'input'})
             const format=declarationFor(flow.nodes.find(node=>node.id===edge.source),catalog)?.outputs[edge.source_port]?.format??''
@@ -501,7 +452,7 @@ export function WorkflowCanvas({ focusRequest, flow, catalog, layout, disabled, 
             <div className="node-ports" style={{height:Math.max(inputs.length,outputs.length)*ROW}}>
               {(['input','output'] as const).map(side=><div className={side+'-ports'} key={side}>{(side==='input'?inputs:outputs).map(([port,description])=>{
                 const format='format' in description?description.format:description.accepts[0]??'',socket:Socket={node:node.id,port,side}
-                const connected=flow.edges.some(edge=>side==='input'?edge.target===node.id&&edge.target_port===port:edge.source===node.id&&edge.source_port===port)
+                const connected = side === 'input' ? !!node.sources[port]?.length : edges.some(edge => edge.source === node.id && edge.source_port === port)
                 return <div className="node-port-row" key={port}><span>{description.name ?? port}</span><button type="button" className={'port-dot'+(connected?' connected':'')+(selectedSource.source===node.id&&selectedSource.source_port===port&&side==='output'?' chosen':'')} style={{'--port-color':color(format)} as CSSProperties} disabled={disabled} title={side==='input'?t("drag_to_reconnect_release_on_empty_space"):t("drag_to_connect")} aria-label={t(side==='input'?'input_socket':'output_socket', {n:index+1, port:description.name??port})} data-socket-node={node.id} data-socket-port={port} data-socket-side={side} onPointerDown={event=>startWire(event,socket)} onClick={event=>{if(event.detail===0){side==='input'?onTarget(node.id,port):onSource(node.id,port)}}}/></div>
               })}</div>)}
             </div>

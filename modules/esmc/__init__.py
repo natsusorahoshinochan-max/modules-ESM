@@ -5,7 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from protein_workbench_public.module_api import Delivery, InputPort, Module, Node, Outcome, OutputPort, ToolSlot
-from .formats import write_array, read_sequences
+from modules.sequence_io.formats import read_sequences, require_complete
+from .formats import write_array
 
 
 def execute(call, runtime):
@@ -16,6 +17,8 @@ def execute(call, runtime):
     if outputs not in ('embedding', 'logits', 'both') or dtype not in ('float16', 'float32'):
         raise ValueError('Select embedding, logits or both and float16 or float32 storage')
     sources = read_sequences(call.inputs['sequence'][0])
+    for source in sources:
+        require_complete(source['sequence'], 'ESMC')
     objects, files = [], {}
     options = SimpleNamespace(embedding=outputs in ('embedding', 'both'), logits=outputs in ('logits', 'both'), cancelled=runtime.cancelled)
     parameters = call.tool_parameters.get('representation', {})

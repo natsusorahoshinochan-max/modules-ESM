@@ -15,27 +15,29 @@ export interface I18n {
 export interface PackageInfo { id: string; project_id: string; format: string; entry: string; files: string[] }
 export interface InputPort { name?: string; accepts: string[]; cardinality: 'one' | 'many'; required: boolean }
 export interface OutputPort { format: string; cardinality: 'one' | 'many'; name?: string }
-export interface Flow { nodes: FlowNode[]; edges: Edge[] }
+export interface Flow { nodes: FlowNode[] }
 export interface Scope {
   inputs: Record<string, InputPort>
   outputs: Record<string, OutputPort>
   body: Flow
-  input_bindings: { input: string; node: string; port: string }[]
   output_bindings: { output: string; node: string; port: string }[]
   item_input?: string
   rounds?: number
   feedback?: Record<string, string>
 }
-export interface FlowNode { id: string; type: string; parameters: Record<string, unknown>; inputs: Record<string, string[]>; document?: string; tools?: Record<string, string>; tool_parameters?: Record<string, Record<string, unknown>>; scope?: Scope }
+export interface FlowNode { id: string; type: string; parameters: Record<string, unknown>; sources: Record<string, PortSource[]>; document?: string; tools?: Record<string, string>; tool_parameters?: Record<string, Record<string, unknown>>; scope?: Scope }
+export type PortSource =
+  | { kind: 'package'; id: string }
+  | { kind: 'output'; node: string; port: string }
+  | { kind: 'boundary'; port: string }
 export interface Edge { source: string; source_port: string; target: string; target_port: string }
 export interface InteractionPreview { id: string; data: unknown; outputs: string[] }
 export type InteractionInput = string | { interaction: string; output: string }
 export interface EditorUpdate {
   document?: { interaction: string; output: string }
   parameters?: Record<string, unknown>
-  inputs?: Record<string, string[]>
-  replaceConnections?: string[]
-  connections?: Edge[]
+  /** Replace the ordered sources of each named port in one draft edit. */
+  sources?: Record<string, PortSource[]>
   delivery?: { interaction: string; output: string; port: string } | { input: {format: string; entry: string; files: Record<string, Blob>}; port: string }
 }
 export interface EditorContext {
@@ -43,10 +45,9 @@ export interface EditorContext {
   readonly nodeId: string
   readonly revision: number
   readonly parameters: Record<string, unknown>
-  readonly bindings: Record<string, string[]>
-  readonly edges: Edge[]
+  readonly sources: Record<string, PortSource[]>
   readonly document?: PackageInfo
-  readonly inputs: Record<string, { packages: PackageInfo[]; available?: {package: PackageInfo; label: string}[]; unavailable?: string }>
+  readonly inputs: Record<string, { packages: PackageInfo[]; samples: PackageInfo[]; available?: {package: PackageInfo; label: string}[]; unavailable?: string }>
   readonly host: ModuleHost
   update(change: EditorUpdate): Promise<void>
 }
@@ -64,10 +65,14 @@ export interface ModuleActionProps { host: ModuleHost }
 export interface ResultActionProps { host: ModuleHost; packages: readonly PackageInfo[] }
 export interface EditorProps { context: EditorContext; parameters: Record<string, unknown>; onChange(parameters: Record<string, unknown>): void; onDraftChange?(): void; onClose?(): void; readOnly: boolean }
 export interface ViewerProps { package: PackageInfo; host: ModuleHost }
+export type NodeEditor = { node: string; component: React.ComponentType<EditorProps> } & (
+  | { inline?: false; workspace?: undefined; samplePorts?: string[] }
+  | { inline?: boolean; workspace?: { title: DisplayText; openLabel?: DisplayText }; samplePorts?: never }
+)
 export interface Extensions {
   resultActions?: { id: string; name: DisplayText; component: React.ComponentType<ResultActionProps> }[]
   actions?: { id: string; name: DisplayText; component: React.ComponentType<ModuleActionProps> }[]
-  editors?: { inline?: boolean; node: string; component: React.ComponentType<EditorProps>; workspace?: { title: DisplayText; openLabel?: DisplayText } }[]
+  editors?: NodeEditor[]
   viewers?: { id: string; name: DisplayText; formats: string[]; defaultFor?: string[]; component: React.ComponentType<ViewerProps> }[]
 }
 export interface ModuleEntry {

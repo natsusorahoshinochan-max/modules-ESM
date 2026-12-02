@@ -9,10 +9,9 @@ need not be registered or enabled to read their delivered public formats.
 
 ## Inputs and entry points
 
-`workbench.filter` is both a canvas node and a temporary interaction. Both take
-ordered `candidates` and `evaluations` package lists and identical parameters.
-They share input resolution, evaluation disambiguation, conditions, stable
-sorting and quantity limits. Missing selected inputs or required values stop
+`workbench.filter` is a canvas node taking ordered `candidates` and `evaluations`
+package lists. It applies input resolution, evaluation disambiguation, conditions,
+stable sorting and quantity limits. Missing selected inputs or required values stop
 the operation before output is produced, including values of candidates that
 would fail another condition. All conditions are combined with AND.
 
@@ -33,7 +32,7 @@ readability through each actual source map before predicates or quantity limits,
 including zero. Missing resources stop filtering; generic package saving remains
 format-agnostic.
 
-In the canvas, bind delivered candidates and evaluation packages. **读取分数** lists available evaluations. Each condition and sort selects a score, comparison value, direction and quantity limit using controls. **逐候选选择** binds exact evaluation records; **按分数匹配** copies the selected evaluation's metric, actual method and region. **所选分数的参考** uses that explicit reference; **使用已连接的评价** matches each candidate against the connected evaluations, allowing the reference to change between rounds. Existing saved selectors are preserved until edited. Save the project before running.
+In the canvas, bind delivered candidates and evaluation packages. **Read scores** lists available evaluations. Each condition and sort selects a score, comparison value, direction and quantity limit using controls. **Choose per candidate** binds exact evaluation records; **Match score** copies the selected evaluation's metric, actual method and region. **Selected score's reference** uses that explicit reference; **Use connected evaluations** matches each candidate against the connected evaluations, allowing the reference to change between rounds. Existing saved selectors are preserved until edited. Save the project before running.
 
 The result panel displays node outputs. Filtering is configured on the canvas.
 
@@ -41,20 +40,16 @@ The result panel displays node outputs. Filtering is configured on the canvas.
 It returns `candidates: [{input, item, label, choices}]`. Each choice contains an
 opaque `evaluation` selection, plus descriptive `metric`, `method`, `reference`,
 `region`, `sample`, `unit`, `meaning` and optional `unavailable`. Interfaces maintain
-these selections internally; users select descriptive options. Inspection also supplies
-`context` (evaluation input, optional collection source, source format/entry and
-optional analysis source ordinal), `reference_display` (provided name/label and
-structure file/format), and `reference_access` (`input` and exact package `key`, or
-an `unavailable` reason). Access resolves original keys through the recorded
-collection and saved-analysis source maps; matching filenames are never used to
-infer an association. Repeated saved analyses follow each selected analysis record
-and its explicit source map within the current self-contained package. A cyclic
-source declaration reports unavailable access with its reason.
+these selections internally; users select descriptive options. Inspection also supplies `context` (evaluation input, optional collection
+record ordinal and format/entry), `reference_display` (provided name/label
+and structure file/format), and `reference_access` (input and package file key
+or an unavailability reason). A saved analysis maps the reference descriptor
+directly to its attachment. Collection records use their own file maps.
 
 Node controls show that explicit input/source context, actual
 reference file, region, method details and parameters. For saved statistics,
 analysis method/region and original source method/region are shown separately.
-**查看参考文件** reads the selected reference's declared PDB/mmCIF bytes
+**View reference file** reads the selected reference's declared PDB/mmCIF bytes
 through the existing package file access, including while the node is read-only.
 Anonymous references can share filenames; their explicit input/source context and
 actual content allow selection without exposing object or package identities.
@@ -75,7 +70,7 @@ Each `evaluation` may use exact inspection bindings:
 `{bindings: [{candidate: {input, item}, evaluation: <choice.evaluation>}]}`.
 There must be exactly one binding and one applicable value for every candidate.
 The inspection value identifies the explicit evaluation input and complete
-source selector; a collection evaluation also identifies its archived source.
+record selector. A comparison, evaluation or analysis selector carries the assigned record ID. Natural prediction scores carry the assigned prediction entry key and actual tool. Duplicate direct predictions with indistinguishable selectors are ambiguous. A collection selection also identifies the retained record by its ID.
 The meaning mode uses `{metric, method, reference, region}` to select that exact
 semantic context across candidates, with optional `origin` and `sample`.
 Alternatively, replace `reference` with `reference_mode: "provided_evaluations"`.
@@ -92,10 +87,12 @@ analysis first; filtering computes no mean and invokes no scientific tool.
 
 ## Persistent result
 
-The canvas node delivers [`workbench.collection`](../collection/FORMAT.md), with
-selected objects in result order, their complete source files, explicit evaluation
-sources and the actual filtering parameters. The collection module owns splitting,
-merging, object selection and conversion to complete structure or sequence packages.
-A subsequent filter accepts the collection on candidate and evaluation ports;
-archived sources with declared metric formats provide the existing values. Repeated
-or ambiguous evaluation records require exact bindings. No project history is read.
+The canvas node delivers [`workbench.collection`](../collection/FORMAT.md) containing
+selected objects in result order, explicit evaluation sources and actual filtering
+parameters; only files needed by retained items, their evaluations and references
+are bundled, per the collection attachment contract (including empty results). The
+collection module owns splitting, merging, object selection and conversion to
+complete structure or sequence packages. A subsequent filter accepts the collection
+on candidate and evaluation ports; retained records with declared metric formats
+provide the existing values. Repeated or ambiguous evaluation records require
+exact bindings.

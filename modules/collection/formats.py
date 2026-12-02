@@ -12,8 +12,8 @@ def read_collection(package):
         if not isinstance(source, dict) or not isinstance(source.get('id'), str) or not source['id'] or source['id'] in identities:
             raise ValueError('Collection sources require unique assigned identities')
         identities.add(source['id'])
-        if not isinstance(source.get('format'), str) or not isinstance(source.get('roles'), list):
-            raise ValueError('Collection sources require their actual format and roles')
+        if not isinstance(source.get('format'), str) or not isinstance(source.get('owner'), (str, list)):
+            raise ValueError('Collection sources require an object identity and a format')
         if source.get('entry') not in source.get('files', {}):
             raise ValueError('Collection source is missing its original entry')
         for key in source['files'].values():
@@ -24,11 +24,18 @@ def read_collection(package):
     for item in document['items']:
         if not isinstance(item, dict) or type(item.get('source')) is not int or not 0 <= item['source'] < len(document['sources']) or not isinstance(item.get('object'), dict):
             raise ValueError('Collection item requires its complete original object and source')
+        owner = document['sources'][item['source']]['owner']
+        if object_identity(item['object']) != (tuple(owner) if isinstance(owner, list) else owner):
+            raise ValueError('Collection item and record have different object identities')
     return document
 
 
+def object_identity(obj):
+    return tuple(member['id'] for member in obj['members']) if 'members' in obj else obj['id']
+
+
 class SourcePackage:
-    """Read an original source via its collection file map."""
+    """Read a retained object record using its local attachment keys."""
     def __init__(self, package, source):
         self._package, self._source = package, source
         self.id = package.id
@@ -36,8 +43,7 @@ class SourcePackage:
         self.files = tuple(source['files'])
 
     def file_key(self, key):
-        mapped = self._source['files'][key]
-        return self._package.file_key(mapped) if isinstance(self._package, SourcePackage) else mapped
+        return self._source['files'][key]
 
     def open(self, key):
         return self._package.open(self._source['files'][key])

@@ -196,7 +196,7 @@ function registerBackbone({ React, i18n }) {
       if (!chain || host.readOnly || adding) return;
       setAdding(true); setError(''); setStatus('');
       try {
-        await host.addNode({ type: 'workbench.proteinmpnn_chain_sequence', parameters: { chain }, inputs: { design: [pkg.id] } });
+        await host.addNode({ type: 'workbench.proteinmpnn_chain_sequence', parameters: { chain }, sources: { design: [{ kind: 'package', id: pkg.id }] } });
         setStatus(t("sequence_extraction_node_added"));
       } catch (failure) { setError(i18n.error(failure)); }
       finally { setAdding(false); }

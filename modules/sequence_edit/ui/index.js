@@ -145,6 +145,14 @@ const messages = {
     "zh-CN": "插入",
     "en": "Insert"
   },
+  "move_positions_left": {
+    "zh-CN": "位置前移",
+    "en": "Move positions left"
+  },
+  "move_positions_right": {
+    "zh-CN": "位置后移",
+    "en": "Move positions right"
+  },
   "delete_restore": {
     "zh-CN": "删除 / 恢复",
     "en": "Delete / Restore"
@@ -250,7 +258,6 @@ import {
   TRACKS,
   COLORS,
   emptySelections,
-  beginDocument,
   editState,
   selectRange,
   sequenceInput,
@@ -258,7 +265,8 @@ import {
   clearValues,
   toggleDeleted,
   insertPosition,
-  replaceOperation,
+  movePositions,
+  editedRows,
 } from "./state.js";
 import { createMoleculeView } from "./molecule.js";
 import { styles } from "./styles.js";
@@ -269,7 +277,7 @@ export function register({ React, i18n }) {
   const LanguagePicker = i18n.LanguagePicker;
   const h = React.createElement,
     MoleculeView = createMoleculeView(React, i18n);
-  function Editor({ context, parameters, readOnly, onClose, onDraftChange }) {
+  function Editor({ context, readOnly, onClose, onDraftChange }) {
     const [session, setSession] = React.useState({ entries: [], index: -1 }),
       sessionRef = React.useRef(session);
     const [selections, setSelections] = React.useState(emptySelections),
@@ -288,11 +296,9 @@ export function register({ React, i18n }) {
     const [input, setInput] = React.useState(
         context.document?.id ?? context.inputs.source?.packages[0]?.id ?? "",
       ),
-      [sequence, setSequence] = React.useState(parameters.sequence ?? ""),
-      [object, setObject] = React.useState(parameters.object ?? ""),
-      [chain, setChain] = React.useState(
-        parameters.selection?.chains?.[0] ?? "A",
-      );
+      [sequence, setSequence] = React.useState(""),
+      [object, setObject] = React.useState(""),
+      [chain, setChain] = React.useState("A");
     const inlineRef = React.useRef(null);
     function setInline(value) {
       inlineRef.current = value;
@@ -373,9 +379,7 @@ export function register({ React, i18n }) {
       queueMicrotask(() => {
         if (
           live &&
-          (context.document ||
-            context.inputs.source?.packages.length ||
-            typeof parameters.sequence === "string")
+          (context.document || context.inputs.source?.packages.length)
         )
           void load();
       });
@@ -428,7 +432,7 @@ export function register({ React, i18n }) {
           await release(id);
           return null;
         }
-        return { source: id, document: beginDocument(document), geometry };
+        return { source: id, document, geometry };
       } catch (reason) {
         if (id) await release(id);
         if (!abort.signal.aborted && mounted.current) setError(i18n.error(reason));
@@ -729,7 +733,7 @@ export function register({ React, i18n }) {
       return request(
         "workbench.sequence_edit",
         { source: [{ interaction: entry.source, output: "edited" }] },
-        { operation: replaceOperation(entry.document) },
+        { rows: editedRows(entry.document) },
       );
     }
     async function finish() {
@@ -871,22 +875,19 @@ export function register({ React, i18n }) {
           },
           {
             structure: source.structure,
-            operation: {
-              kind: "adopt_structure",
-              tracks: [adoption.track],
-              mapping: targets.map((row, i) => ({
-                edit_position: row.id,
-                position: Object.fromEntries(
-                  [
-                    "model",
-                    "chain",
-                    "author_number",
-                    "insertion_code",
-                    "residue_name",
-                  ].map((k) => [k, origin[i][k]]),
-                ),
-              })),
-            },
+            tracks: [adoption.track],
+            mapping: targets.map((row, i) => ({
+              edit_position: row.id,
+              position: Object.fromEntries(
+                [
+                  "model",
+                  "chain",
+                  "author_number",
+                  "insertion_code",
+                  "residue_name",
+                ].map((k) => [k, origin[i][k]]),
+              ),
+            })),
           },
         );
         if (result) {
@@ -991,7 +992,7 @@ export function register({ React, i18n }) {
             setMenu({
               track,
               x: Math.min(event.clientX, window.innerWidth - 200),
-              y: Math.min(event.clientY, window.innerHeight - 220),
+              y: Math.min(event.clientY, window.innerHeight - 265),
             });
           },
         },
@@ -1307,6 +1308,21 @@ export function register({ React, i18n }) {
                 },
                 t("delete_restore"),
                 h("kbd", null, "-"),
+              ),
+              ...[-1, 1].map((step) =>
+                h("button", {
+                  key: step,
+                  type: "button",
+                  disabled: readOnly || busy || !currentRows.some((row, index) => {
+                    const neighbor = currentRows[index + step];
+                    return neighbor && selections.residue.includes(row.id) &&
+                      !selections.residue.includes(neighbor.id);
+                  }),
+                  onClick: () => {
+                    perform((doc) => movePositions(doc, selections.residue, step));
+                    setMenu(null);
+                  },
+                }, t(step < 0 ? "move_positions_left" : "move_positions_right")),
               ),
             ),
           ["coordinates", "residue"].includes(menu.track) &&

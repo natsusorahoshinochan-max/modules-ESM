@@ -11,10 +11,11 @@ fail before evaluation. The complete selected structure goes to the tool;
 region selection selects reported values and their mean. Unsupported components
 or incomplete correspondence stop the selected tool with a concrete error.
 
-The `workbench.structure_confidence` JSON entry preserves the input document's
-`objects`, structure files, original research files and source generation scores.
+The `workbench.structure_confidence` JSON entry contains the selected object, its coordinate file, its referenced research files
+and any source-generation scores.
 It appends an `evaluations` entry with:
 
+- `id`: an independent identifier for this evaluation.
 - `object_id`: the existing supplied object; no new generated object or parent.
 - `reference`: null, since this evaluation has no experimental reference.
 - `region`: null for the complete structure, otherwise the actual ordered positions.
@@ -41,23 +42,21 @@ and values, without running prediction or confidence models.
 
 ## Preparing and selecting regions
 
-Open an existing package with the **Independent structure confidence** viewer.
-Choose the structure and add an evaluation for the complete structure. To choose
-residues, use the displayed actual chain/number/insertion-code checkboxes.
-Imported structures already provide atom-position files. For packages without
-those files, choose **Prepare region selection**, run that node, then open its
-output and select residues before adding the evaluation node. Unchecked regions
-mean the complete structure. The node editor shows the selected residues and
-can reset to the complete structure.
+Open an existing package with the **Evaluate structure confidence** viewer (or
+use **Read residues** in the editor) and select residues with the displayed actual
+chain/number/insertion-code checkboxes. Imported structures already provide
+atom-position files; for packages without those files, run **Select evaluation
+region**, open its output and choose target residues before adding **Evaluate
+structure confidence**. Unchecked regions mean the complete structure. The node
+editor shows the selected residues and can reset to the complete structure.
 
 `workbench.prepare_structure_confidence` reads the selected object and writes
-`workbench.confidence_input`. It preserves the original objects and their files,
+`workbench.confidence_input`. It retains the selected object, its evaluations and their required files,
 and adds `confidence_positions: {object_id: file}`; that file contains an ordered
 actual-position array. This lightweight preparation performs no model evaluation
 and creates no new structure. Its output is accepted by the evaluation node.
 Choose PDB or mmCIF in the confidence viewer and add a structure format export
-node when a converted coordinate file is needed. Its source-manifest pointer
-retains the existing evaluation and parameters; export performs no new scoring.
+node when a converted coordinate file is needed. The export records the existing calculation for the selected object.
 Results can be saved, reopened, adopted across projects and exported with the
 host's ordinary package operations. All required coordinate and score files are
 part of the delivered package.

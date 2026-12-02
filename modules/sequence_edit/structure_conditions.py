@@ -3,32 +3,48 @@ import json
 from shutil import copyfileobj
 from uuid import uuid4
 
-from modules.structure_io import read_structure, positions, transform, atoms, resolve_selection
+from modules.structure_io import read_structure, positions, atoms, resolve_selection
+
+
+def copy_structure(record, source, workdir):
+    """Keep one selected structure, including the files needed to reopen it."""
+    from modules.structure_io.attachments import selected_structure_manifest
+
+    if source.format == 'workbench.protein':
+        files = {}
+        attachments = record['files'].values()
+        source_keys = {key: key for key in attachments}
+    else:
+        with source.open(source.entry) as reader:
+            manifest = json.load(reader)
+        matches = [obj for obj in manifest['objects'] if obj['id'] == record['object']]
+        if len(matches) != 1:
+            raise ValueError('Select one distinct structure object to retain')
+        selected, keys = selected_structure_manifest(manifest, matches[0])
+        if source.entry in keys:
+            raise ValueError('A structure attachment cannot also be its manifest')
+        retained = {key: f"{record['id']}/{key}" for key in sorted(keys | {source.entry})}
+        record.update(entry=retained[source.entry], files=retained)
+        entry = uuid4().hex
+        (workdir / entry).write_text(json.dumps(selected, allow_nan=False))
+        files = {record['entry']: entry}
+        source_keys = {retained[key]: key for key in keys}
+
+    for retained_key, key in source_keys.items():
+        name = uuid4().hex
+        with source.open(key) as reader, (workdir / name).open('wb') as writer:
+            copyfileobj(reader, writer)
+        files[retained_key] = name
+    return files
 
 
 def preserve_files(document, call, runtime):
     files = {}
-    source = call.inputs.get('source', ())
-    if source and source[0].format == 'workbench.protein':
-        for key in source[0].files:
-            if key in {'edited.json', 'editor.json', 'target.cif', 'view.json'}:
-                continue
-            name = uuid4().hex
-            with source[0].open(key) as reader, (runtime.workdir / name).open('wb') as writer:
-                copyfileobj(reader, writer)
-            files[key] = name
-    if source and source[0].format != 'workbench.protein':
-        for record in document.get('structures', []) + document.get('sources', []):
-            for original, destination in record['files'].items():
-                name = uuid4().hex
-                with source[0].open(original) as reader, (runtime.workdir / name).open('wb') as writer:
-                    copyfileobj(reader, writer)
-                files[destination] = name
-    for record in document.get('structures', []) + document.get('sources', []):
-        if not isinstance(record, dict) or not isinstance(record.get('files'), dict):
-            raise ValueError('Preserved structures require explicit package file keys')
-        if set(record['files'].values()) - set(files):
-            raise ValueError('Preserved structure files are unavailable; select the current delivered edit input')
+    for record in document.get('structures', []):
+        retained = copy_structure(record, call.inputs['source'][0], runtime.workdir)
+        if retained.keys() & files.keys():
+            raise ValueError('Retained structure file keys must be distinct')
+        files.update(retained)
     return files
 
 
@@ -54,88 +70,78 @@ def interaction(call, runtime):
     from . import _initial, _validate, _residue, establish_baseline
     document = establish_baseline(_initial(call))
     files = preserve_files(document, call, runtime)
-    operation = call.parameters.get('operation', {})
-    kind = operation.get('kind')
-    view = None
-    if kind in (None, 'adopt_structure'):
-        selection = call.parameters.get('structure')
-        if not isinstance(selection, dict):
-            raise ValueError('Select an explicit input structure object or retained structure record')
-        sources = call.inputs.get('structures', ())
-        record = None
-        if set(selection) == {'input', 'object'} and selection['input'] == 'structures' and isinstance(selection['object'], str) and selection['object'] and len(sources) == 1:
-            source = sources[0]
-            object_id = selection['object']
-        elif set(selection) == {'retained'} and isinstance(selection['retained'], str) and selection['retained'] and not sources:
-            matches = [item for item in document.get('structures', []) if item['id'] == selection['retained']]
-            current = call.inputs.get('source', ())
-            if len(matches) != 1 or not current or current[0].format != 'workbench.protein':
-                raise ValueError('Selected retained structure record is unavailable or ambiguous')
-            record = matches[0]
-            source = RetainedStructure(current[0], record)
-            object_id = record['object']
-        else:
-            raise ValueError('Select one explicit input structure object or retained record, with matching inputs')
-        structure = read_structure(source, object_id)
-        actual = positions(structure)
-        view = atoms(structure)
-        if kind == 'adopt_structure':
-            tracks = operation.get('tracks')
-            mapping = operation.get('mapping')
-            if not isinstance(tracks, list) or not tracks or len(set(tracks)) != len(tracks) or set(tracks) - {'coordinates', 'residue'}:
-                raise ValueError('Select explicit coordinates or residue tracks')
-            if not isinstance(mapping, list) or not mapping:
-                raise ValueError('Select an explicit region mapping to current edit positions')
-            by_id = {row['id']:row for row in document['positions']}
-            used = set()
-            record_id = record['id'] if record else uuid4().hex
-            for item in mapping:
-                identity = item.get('edit_position')
-                selected = item.get('position')
-                required = {'chain', 'author_number', 'insertion_code'}
-                if identity not in by_id or identity in used or not isinstance(selected, dict) or not required <= set(selected) or set(selected) - required - {'model', 'residue_name'}:
-                    raise ValueError('Map each selected current edit position once to an actual structure position')
-                resolve_selection(structure, {'positions':[selected]})
-                matches = [p for p in actual if all(p.get(key) == value for key,value in selected.items())]
-                if len(matches) != 1:
-                    raise ValueError('Each structure position must resolve exactly one actual component')
-                position = matches[0]
-                row = by_id[identity]
-                row['deleted'] = False
-                if 'coordinates' in tracks:
-                    coordinates = {}
-                    for atom in position['atoms']:
-                        if atom['altloc'] or atom['name'] in coordinates:
-                            raise ValueError('Select a structure position with unambiguous atom names; alternate locations require explicit preparation')
-                        coordinates[atom['name']] = atom['position']
-                    names = operation.get('atoms')
-                    if names is not None and (not isinstance(names, list) or not names or len(set(names)) != len(names) or set(names) - set(coordinates)):
-                        raise ValueError('Coordinate adoption must select actual atom names')
-                    row['coordinates'] = {name:coordinates[name] for name in names} if names is not None else coordinates
-                    row['target_author'] = {'author_number':position['author_number'], 'author_chain':position['chain'], 'insertion_code':position['insertion_code']}
-                if 'residue' in tracks:
-                    # Residue names are interpreted by the structure module's parser dependency.
-                    import gemmi
-                    residue = gemmi.find_tabulated_residue(position['residue_name'])
-                    if not residue.is_amino_acid() and position['residue_name'] not in ('UNK', 'XLE'):
-                        raise ValueError('Residue adoption requires an amino-acid component')
-                    row['residue'] = _residue('J' if position['residue_name'] == 'XLE' else 'X' if position['residue_name'] == 'UNK' else residue.one_letter_code.upper())
-                row['structure_position'] = {'structure':record_id, 'position':{key:position[key] for key in ('model','chain','author_number','insertion_code','residue_name')}}
-                used.add(identity)
-            if record is None:
-                retained = {}
-                for key in source.files:
-                    name = uuid4().hex
-                    destination = record_id + '/' + key
-                    with source.open(key) as reader, (runtime.workdir / name).open('wb') as writer:
-                        copyfileobj(reader, writer)
-                    files[destination] = name
-                    retained[key] = destination
-                document.setdefault('structures', []).append({'id':record_id,'object':object_id, 'format':source.format,'entry':retained[source.entry],'files':retained})
-    elif kind == 'transform_coordinates':
-        transform_current(document, operation)
+    if set(call.parameters) - {'structure', 'mapping', 'tracks', 'atoms'}:
+        raise ValueError('Unrecognized structure selection options')
+    if 'mapping' not in call.parameters and set(call.parameters) != {'structure'}:
+        raise ValueError('Select an explicit mapping to adopt structure values')
+    selection = call.parameters.get('structure')
+    if not isinstance(selection, dict):
+        raise ValueError('Select an explicit input structure object or retained structure record')
+    sources = call.inputs.get('structures', ())
+    record = None
+    if set(selection) == {'input', 'object'} and selection['input'] == 'structures' and isinstance(selection['object'], str) and selection['object'] and len(sources) == 1:
+        source = sources[0]
+        object_id = selection['object']
+    elif set(selection) == {'retained'} and isinstance(selection['retained'], str) and selection['retained'] and not sources:
+        matches = [item for item in document.get('structures', []) if item['id'] == selection['retained']]
+        current = call.inputs.get('source', ())
+        if len(matches) != 1 or not current or current[0].format != 'workbench.protein':
+            raise ValueError('Selected retained structure record is unavailable or ambiguous')
+        record = matches[0]
+        source = RetainedStructure(current[0], record)
+        object_id = record['object']
     else:
-        raise ValueError('Unknown structure condition operation')
+        raise ValueError('Select one explicit input structure object or retained record, with matching inputs')
+    structure = read_structure(source, object_id)
+    actual = positions(structure)
+    view = atoms(structure)
+    if 'mapping' in call.parameters:
+        tracks = call.parameters.get('tracks')
+        mapping = call.parameters.get('mapping')
+        if not isinstance(tracks, list) or not tracks or len(set(tracks)) != len(tracks) or set(tracks) - {'coordinates', 'residue'}:
+            raise ValueError('Select explicit coordinates or residue tracks')
+        if not isinstance(mapping, list) or not mapping:
+            raise ValueError('Select an explicit region mapping to current edit positions')
+        by_id = {row['id']:row for row in document['positions']}
+        used = set()
+        record_id = record['id'] if record else uuid4().hex
+        for item in mapping:
+            identity = item.get('edit_position')
+            selected = item.get('position')
+            required = {'chain', 'author_number', 'insertion_code'}
+            if identity not in by_id or identity in used or not isinstance(selected, dict) or not required <= set(selected) or set(selected) - required - {'model', 'residue_name'}:
+                raise ValueError('Map each selected current edit position once to an actual structure position')
+            resolve_selection(structure, {'positions':[selected]})
+            matches = [p for p in actual if all(p.get(key) == value for key,value in selected.items())]
+            if len(matches) != 1:
+                raise ValueError('Each structure position must resolve exactly one actual component')
+            position = matches[0]
+            row = by_id[identity]
+            row['deleted'] = False
+            if 'coordinates' in tracks:
+                coordinates = {}
+                for atom in position['atoms']:
+                    if atom['altloc'] or atom['name'] in coordinates:
+                        raise ValueError('Select a structure position with unambiguous atom names; alternate locations require explicit preparation')
+                    coordinates[atom['name']] = atom['position']
+                names = call.parameters.get('atoms')
+                if names is not None and (not isinstance(names, list) or not names or len(set(names)) != len(names) or set(names) - set(coordinates)):
+                    raise ValueError('Coordinate adoption must select actual atom names')
+                row['coordinates'] = {name:coordinates[name] for name in names} if names is not None else coordinates
+                row['target_author'] = {'author_number':position['author_number'], 'author_chain':position['chain'], 'insertion_code':position['insertion_code']}
+            if 'residue' in tracks:
+                # Residue names are interpreted by the structure module's parser dependency.
+                import gemmi
+                residue = gemmi.find_tabulated_residue(position['residue_name'])
+                if not residue.is_amino_acid() and position['residue_name'] not in ('UNK', 'XLE'):
+                    raise ValueError('Residue adoption requires an amino-acid component')
+                row['residue'] = _residue('J' if position['residue_name'] == 'XLE' else 'X' if position['residue_name'] == 'UNK' else residue.one_letter_code.upper())
+            row['structure_position'] = {'structure':record_id, 'position':{key:position[key] for key in ('model','chain','author_number','insertion_code','residue_name')}}
+            used.add(identity)
+        if record is None:
+            record = {'id': record_id, 'object': object_id, 'format': source.format}
+            files.update(copy_structure(record, source, runtime.workdir))
+            document.setdefault('structures', []).append(record)
     document['sequence'] = ''.join(row['residue'] or '_' for row in document['positions'])
     _validate(document)
     if runtime.cancelled:
@@ -213,26 +219,5 @@ def from_structure(source, parameters):
         row['target_author'] = {'author_number':position['author_number'], 'author_chain':position['chain'], 'insertion_code':position['insertion_code']}
         row['structure_position'] = {'structure':record_id, 'position':origin}
         rows.append(row)
-    retained = {key:record_id + '/' + key for key in source.files}
-    return {'id':str(uuid4()), 'sequence':''.join(row['residue'] or '_' for row in rows), 'positions':rows, 'random_operations':[],
-            'structures':[{'id':record_id, 'object':object_id, 'format':source.format, 'entry':retained[source.entry], 'files':retained}]}
-
-
-def transform_current(document, operation):
-    selected = operation.get('positions')
-    rows = {row['id']:row for row in document['positions']}
-    if not isinstance(selected, list) or not selected or len(set(selected)) != len(selected) or set(selected) - set(rows):
-        raise ValueError('Select explicit current edit positions for coordinate preview')
-    # Reuse the public rigid-transform validation and computation on current coordinates.
-    for identity in selected:
-        row = rows[identity]
-        if row['coordinates'] is None:
-            raise ValueError('Selected position has no current coordinates')
-        import gemmi
-        structure = gemmi.Structure(); model = gemmi.Model('1'); chain = gemmi.Chain('A'); residue = gemmi.Residue()
-        residue.name = 'UNK'; residue.seqid = gemmi.SeqId(1, ' ')
-        for name, xyz in row['coordinates'].items():
-            atom = gemmi.Atom(); atom.name = name; atom.pos = gemmi.Position(*xyz); residue.add_atom(atom)
-        chain.add_residue(residue); model.add_chain(chain); structure.add_model(model)
-        result = transform(structure, operation.get('rotation'), operation.get('translation'))
-        row['coordinates'] = {atom['atom_name']:atom['position'] for atom in atoms(result)}
+    return {'id':str(uuid4()), 'sequence':''.join(row['residue'] or '_' for row in rows), 'positions':rows,
+            'structures':[{'id':record_id, 'object':object_id, 'format':source.format}]}

@@ -31,15 +31,13 @@ and extraction can prepare that reference from a multi-object package.
 `workbench.prediction` and `workbench.structure_confidence` packages. Parameters select `object` by its existing ID,
 `format` (`pdb` or `mmcif`), and optionally `atoms` (unique nonempty zero-based
 indices in the selected file's hierarchy). Omitting `atoms` exports the complete
-candidate. Outputs retain source files and existing parameter records, add the
-selected coordinate file and atom view file, and record `selection:
-{source_object, atoms}` (`atoms: "all"` for full export) plus `source_object`
-containing the selected source description. `source_manifest: {file, format}` points
-to the preserved source entry under its own package file key, retaining existing
-evaluation methods, regions, values and calculation parameters. `export-notes.txt` explains that
-existing calculation parameters describe the source calculation and that export
-does not recalculate the selected component. Original input and calculated
-results acquire no invented prediction relationship.
+candidate. The delivery contains the exported coordinates, atom view and selected
+object's original coordinate file. The new object records the operation, input
+object ID and selection. Existing scores are grouped under `source_calculations`
+by the ID and structure used for that calculation. Each record carries its
+actual tool parameters, score files and correspondence when available. Repeated
+exports retain these records in one list. The scores describe the coordinates
+on which the tool ran.
 
 PDB export rejects chain names longer than one ASCII character, model/serial,
 residue, component-name, atom-name, coordinate, formal-charge, occupancy or B-factor fields that
@@ -74,6 +72,7 @@ The public Python entry `modules.structure_io` exports:
 - `read_structure(package, object_id)` reads exactly one selected object through
   the public `Package` file interface. It requires the declared coordinate file,
   a single conformation and an unambiguous object ID.
+- `modules.structure_io.attachments.object_file_keys(obj)` returns the package keys for one structure object, its original coordinates and any recorded source calculations.
 - `atoms(structure)` returns the atom mapping described above.
 - `positions(structure)` returns actual component positions, each with `model`,
   `chain`, `author_number`, `insertion_code`, `residue_name` and `atoms`. Each
@@ -109,12 +108,10 @@ Extraction does not fill missing atoms, complete residues or expand the selectio
 `workbench.structure_set` and `workbench.prediction` and deliver `workbench.structure_set`. Both take `object`, `format` and `selection` in
 the public form above; extraction requires selection, transformation permits it
 to be omitted and additionally requires `rotation` and `translation`. The output
-object records `operation: {kind, selection}` (plus rotation and translation for
-transformation), and `source_object` contains the previous object description.
-All source package files and existing calculation records are retained. New
-object IDs are independently assigned. Existing calculation parameters continue
-to describe the source calculation. `workbench.export_structure` is the explicit
-format conversion node; it retains its optional atom selection contract above.
+object records `operation: {kind, input, selection}`, with the requested rotation
+and translation for a transformation. Each operation assigns a new object ID.
+The same attachment and source-calculation rules apply to extraction,
+transformation and export.
 
 In the complete structure viewer, select chains, residues/components or individual
 atoms; the coordinate table shows their actual positions. Add an extraction node,
@@ -166,11 +163,7 @@ selected actual residues; the unchanged full source file is retained separately.
 
 ## Current coordinate tracks and existing annotations
 
-Processing and export also accept [`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs).
-Its structure file contains current atoms, with current positions numbered 1…N
-on chain A. Readers validate this file against `values` and `residues` before
-processing; missing atoms are never refilled from retained originals. Omit the
-object selector only for a single-object package.
+Processing and export also accept [`workbench.coordinates`](../sequence_edit/FORMAT.md#independent-track-outputs); readers validate its coordinate file against `values` and `residues` rather than filling missing atoms from retained originals, and the object selector may be omitted only for a single-object package.
 
 `existing_tracks(source, object_id, selected_positions)` reads existing
 secondary-structure records and explicitly supplied `tracks.secondary_structure`,
@@ -180,3 +173,10 @@ that list and annotation intervals use its one-based positions. The function
 maps these values to the requested polymer positions. Supplied values take
 precedence over file records, including nulls. It performs no secondary-structure,
 SASA or annotation calculation.
+
+Whole-structure export and transformation preserve the explicit position table
+and its secondary structure, SASA and annotation tracks. Extraction matches
+selected residues by chain, author number and insertion code, then reindexes
+track arrays and annotation intervals onto those rows. Coordinates are read
+from the delivered file. `native_positions` retains the original correspondence
+for each mapped residue, including Studio coordinate-track position IDs.

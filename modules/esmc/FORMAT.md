@@ -1,10 +1,9 @@
 # ESMC representations
 
 `modules.esmc:module` provides `workbench.represent`, accepting the documented
-[`workbench.sequence`](../sequence_io/FORMAT.md) format. Its independent reader accepts
-complete canonical protein sequences and preserves each input object, source and
-explicit sequence-to-structure position mapping. No producer module installation
-is required to read these files.
+[`workbench.sequence`](../sequence_io/FORMAT.md) format. The node uses the public sequence reader and requires
+complete canonical sequences. Each input keeps its object ID, position IDs,
+source and explicit sequence-to-structure mapping.
 
 The output format is `workbench.esmc`. Its JSON entry contains `objects`, `tool`
 (actual selected tool ID and resolved computation parameters) and `parameters` (requested

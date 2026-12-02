@@ -87,6 +87,13 @@ Start with the [module authoring guide](docs/module-authoring.md), the [Python m
 | [Protein Studio](modules/sequence_edit/FORMAT.md) | Editing, five tracks and input/output formats |
 | [Feature and format index](docs/getting-started.en.md#features-and-data-formats) | Generation, prediction, comparison, evaluation and filtering |
 | [Glossary](GLOSSARY.md) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) | Concepts, behavior and responsibilities |
-| [Development conventions](AGENTS.md) · [Validation](docs/studio-validation.md) | Development and current test entry points |
+| [Development conventions](AGENTS.md) | Repository conventions and documentation |
 
-Build the frontend with `npm --prefix webui run build`. To build Python distributions, run `uv sync --locked --extra dev`, then `.venv/bin/python -m build --no-isolation`. Outputs are written to `webui/dist/` and `dist/`. See [local model validation](docs/local-models.md) for real inference checks. Some detailed development documents are maintained in Chinese.
+Build the Python distributions from a clean source directory. `python -m build` creates the sdist first and uses it to build the wheel. Both go into `dist/`. The wheel provides the backend, tutorial project and module UIs.
+
+```bash
+uv sync --locked --extra dev
+.venv/bin/python -m build --no-isolation
+```
+
+The sdist also contains the canvas and Studio frontend sources. After editing Studio, run `npm ci && npm run build` in `modules/sequence_edit` to update the module entry before packaging. Run `npm ci && npm run build` in `webui` to build the canvas into `webui/dist/`. See [local model resources](docs/local-models.md) for model paths and execution details.

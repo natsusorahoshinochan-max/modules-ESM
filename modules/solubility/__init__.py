@@ -1,6 +1,7 @@
 """Independent evaluation of already supplied sequence objects."""
 import json
 from pathlib import Path
+from uuid import uuid4
 from copy import deepcopy
 
 from protein_workbench_public.module_api import Delivery, InputPort, Module, Node, Outcome, OutputPort, ToolSlot
@@ -24,7 +25,7 @@ def execute(call, runtime):
     if output.is_absolute() or not (runtime.workdir / output).resolve().is_relative_to(runtime.workdir.resolve()) or not (runtime.workdir / output).is_file():
         raise ValueError('Solubility tool output must be a completed file inside runtime.workdir')
     document = {'objects': deepcopy(objects), 'evaluations': [
-        {'object_id': obj['id'], 'reference': None, 'region': None, 'method': result.method, 'values': values}
+        {'id': uuid4().hex, 'object_id': obj['id'], 'reference': None, 'region': None, 'method': result.method, 'values': values}
         for obj, values in zip(objects, result.values, strict=True)],
         'tool': {'id': call.tool_choices['evaluator'], 'parameters': dict(result.parameters), 'context': dict(result.context), 'output': 'tool-output.txt'}}
     manifest = runtime.workdir / 'evaluation.json'

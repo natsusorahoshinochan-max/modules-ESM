@@ -87,6 +87,13 @@ npm --prefix webui run dev -- --host 127.0.0.1 --port 5173 --strictPort
 | [Protein Studio](modules/sequence_edit/FORMAT.md) | 编辑操作、五条轨道与输入输出 |
 | [功能与数据格式索引](docs/getting-started.md#功能与数据格式) | 生成、预测、比较、评价、筛选等模块说明 |
 | [术语](GLOSSARY.md) · [需求](docs/requirements.md) · [架构](docs/architecture.md) | 项目概念、行为与职责 |
-| [开发约定](AGENTS.md) · [验证入口](docs/studio-validation.md) | 开发与当前测试方式 |
+| [开发约定](AGENTS.md) | 仓库约定和文档入口 |
 
-前端构建使用 `npm --prefix webui run build`。Python 打包先执行 `uv sync --locked --extra dev`，再运行 `.venv/bin/python -m build --no-isolation`；产物分别位于 `webui/dist/` 与 `dist/`。真实模型验证见[本地模型与验证](docs/local-models.md)。
+在干净的源码目录中执行以下命令，构建 Python 源码包和 wheel。`python -m build` 先生成 sdist，再从中构建 wheel，两者位于 `dist/`。wheel 提供后端、教学项目和模块界面。
+
+```bash
+uv sync --locked --extra dev
+.venv/bin/python -m build --no-isolation
+```
+
+源码包也包含画布和 Studio 的前端源码。修改 Studio 后，先在 `modules/sequence_edit` 运行 `npm ci && npm run build` 更新模块入口，再打 Python 包。在 `webui` 运行 `npm ci && npm run build` 可将画布构建到 `webui/dist/`。本地模型资源见[本地模型路径与执行入口](docs/local-models.md)。

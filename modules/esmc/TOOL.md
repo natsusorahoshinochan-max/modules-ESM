@@ -1,7 +1,7 @@
 # ESMC tools
 
 Install `modules.esmc:module` through module management. The default official
-installation enables it. Add `Represent sequence` on the canvas, bind an imported
+installation enables it. Add **Compute representations** on the canvas, bind an imported
 or explicitly selected `workbench.sequence` package, and select the representation
 tool. Node parameters select `embedding`, `logits` or `both` (default `both`) and
 saved `float32` or `float16` (default `float32`). Inspect saved numeric pages in
@@ -33,24 +33,9 @@ the module adds no request retry layer. Dependencies are fixed in
 The public `workbench.esmc.representation` tool slot receives
 `represent(sequence, parameters, options)`. `sequence` is canonical protein text,
 `parameters` are the selected tool's parameters, and `options.embedding` /
-`options.logits` say which arrays are requested. It returns `tokens`, `mean`,
-`logits`, `columns`, `mean_semantics`, `model` and resolved `parameters` as described in [FORMAT.md](FORMAT.md),
+`options.logits` say which arrays are requested. The Adapter returns `tokens`, `mean`,
+`logits`, `columns`, `mean_semantics`, `model` and resolved `parameters`, which the caller writes into the [`workbench.esmc`](FORMAT.md) manifest and NPZ payload,
 with unrequested arrays set to `None`. Arrays are finite floating point values;
 missing requested arrays and invalid position axes fail. The node owns encoding
 and completed output files. An Adapter owns its client/model resources and closes
 them on success or error. Cancellation is checked between sequence requests.
-
-Real checks use the machine-wide entry from [local models](../../docs/local-models.md):
-
-```bash
-.venv/bin/python -m protein_workbench_public.model_validation -- \
-  .venv/bin/python -m modules.esmc.verify /private/path/esmc-config.json \
-  --output /private/path/esmc-verification
-```
-
-The private JSON configuration contains `sequence`, `tool`, `parameters`, and the
-module `settings` object above. Verification requests both actual arrays, commits
-them through the public run, reopens storage and reads numeric pages. Use a private
-output directory because module settings persist there. The current machine's 6B
-validation uses Biohub; the exact local supplementary scope is maintained in
-[the resource agreement](../../docs/local-models.md#资源受限机器的验证范围).

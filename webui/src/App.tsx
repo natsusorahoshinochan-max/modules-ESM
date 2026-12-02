@@ -1,5 +1,9 @@
 import { i18n, useLocale, localizeCatalog, LanguagePicker, text } from './i18n'
 const messages = {
+  append_source: {'zh-CN':'追加来源', en:'Append source'},
+  replace_sources: {'zh-CN':'替换全部来源', en:'Replace all sources'},
+  duplicate_delivery_source: {'zh-CN':'同一端口只能提交一份来源清单', en:'Supply one source list per port'},
+  subflow: {'zh-CN':'子流程输入', en:'Subflow input'},
 "discard_unsaved": {"zh-CN": " 未保存的修改将丢弃。", "en": " Unsaved changes will be discarded."},
 "project_deleted": {"zh-CN": "已删除项目“{name}”", "en": "Deleted project “{name}”"},
 "run_finished": {"zh-CN": "运行：{status}", "en": "Run: {status}"},
@@ -154,26 +158,6 @@ const messages = {
     "zh-CN": "请先打开未运行的项目",
     "en": "Open an idle project first"
   },
-  "connect_different_nodes_use_explicit_subflow_feedback": {
-    "zh-CN": "请选择不同节点；重复执行请使用子流程反馈",
-    "en": "Connect different nodes; use explicit subflow feedback for repetition"
-  },
-  "this_connection_already_exists": {
-    "zh-CN": "连线已存在",
-    "en": "This connection already exists"
-  },
-  "port_formats_do_not_match_select_an": {
-    "zh-CN": "端口格式不匹配，请添加转换节点",
-    "en": "Port formats do not match; select an explicit conversion node"
-  },
-  "cardinality_mismatch_a_many_output_requires_a": {
-    "zh-CN": "多个输出需要连接可接收多个数据包的输入",
-    "en": "Cardinality mismatch: a many output requires a many input"
-  },
-  "input_accepts_only_one_package": {
-    "zh-CN": "此输入只接受一个数据包",
-    "en": "Input accepts only one package"
-  },
   "preview_cancelled": {
     "zh-CN": "预览已取消",
     "en": "Preview cancelled"
@@ -210,10 +194,6 @@ const messages = {
     "zh-CN": "尚未为 {0}{1} 选择输入文件",
     "en": "No delivered package is selected for {0}{1}"
   },
-  "run": {
-    "zh-CN": "运行 {0} · {1} · {2}",
-    "en": "Run {0} · {1} · {2}"
-  },
   "project_is_running_wait_before_accepting_edits": {
     "zh-CN": "项目正在运行，请结束后再采用编辑",
     "en": "Project is running; wait before accepting edits"
@@ -221,30 +201,6 @@ const messages = {
   "accept_one_editor_document_or_input_at": {
     "zh-CN": "请每次采用一个编辑结果或输入",
     "en": "Accept one editor document or input at a time"
-  },
-  "connection_replacement_requires_an_explicit_input_update": {
-    "zh-CN": "替换连线时需指定输入",
-    "en": "Connection replacement requires an explicit input update"
-  },
-  "replacement_connection_does_not_match_the_current": {
-    "zh-CN": "替换连线与目标端口不匹配",
-    "en": "Replacement connection does not match the current target declaration"
-  },
-  "duplicate_replacement_connection": {
-    "zh-CN": "替换连线重复",
-    "en": "Duplicate replacement connection"
-  },
-  "unknown_input_port": {
-    "zh-CN": "未知输入端口：{0}",
-    "en": "Unknown input port: {0}"
-  },
-  "input_accepts_only_one_package_explicitly_replace": {
-    "zh-CN": "此输入只接受一个数据包，请先替换原连接",
-    "en": "Input accepts only one package; explicitly replace its connection"
-  },
-  "input_package_is_unavailable_or_has_an": {
-    "zh-CN": "输入文件不可用或格式不匹配：{0}",
-    "en": "Input package is unavailable or has an unaccepted format: {0}"
   },
   "preview_has_ended_create_a_new_preview": {
     "zh-CN": "预览已结束，请重新预览",
@@ -294,10 +250,6 @@ const messages = {
     "zh-CN": "节点",
     "en": "Node"
   },
-  "this_input_is_connected_to_the_subflow": {
-    "zh-CN": "此输入已有子流程边界连接",
-    "en": "This input is connected to the subflow boundary"
-  },
   "this_node_has_been_deleted_from_the": {
     "zh-CN": "当前画布中已删除此节点",
     "en": "This node has been deleted from the canvas"
@@ -326,9 +278,9 @@ const messages = {
     "zh-CN": "模块管理",
     "en": "Modules"
   },
-  "more_imports": {
-    "zh-CN": "更多导入",
-    "en": "More imports"
+  "module_actions": {
+    "zh-CN": "模块操作",
+    "en": "Module actions"
   },
   "delete_project": {
     "zh-CN": "删除项目",
@@ -390,9 +342,9 @@ const messages = {
     "zh-CN": "关闭模块管理",
     "en": "Close modules"
   },
-  "close_import": {
-    "zh-CN": "关闭导入",
-    "en": "Close import"
+  "close_action": {
+    "zh-CN": "关闭操作",
+    "en": "Close action"
   },
   "loading_input_files": {
     "zh-CN": "正在载入输入文件…",
@@ -453,22 +405,6 @@ const messages = {
   "input_sources": {
     "zh-CN": "输入来源",
     "en": "Input sources"
-  },
-  "connected": {
-    "zh-CN": "已连接：",
-    "en": "Connected: "
-  },
-  "upstream_node": {
-    "zh-CN": "上游节点",
-    "en": "Upstream node"
-  },
-  "use_connection": {
-    "zh-CN": "使用连线",
-    "en": "Use connection"
-  },
-  "not_selected": {
-    "zh-CN": "未选择",
-    "en": "Not selected"
   },
   "close_results": {
     "zh-CN": "关闭结果",
@@ -538,10 +474,6 @@ const messages = {
     "zh-CN": "选择输入",
     "en": "Select input"
   },
-  "replaces_the_current_source_for_this_input": {
-    "zh-CN": "采用后替换此输入的现有来源。",
-    "en": "Replaces the current source for this input."
-  },
   "apply": {
     "zh-CN": "采用",
     "en": "Apply"
@@ -569,14 +501,16 @@ const messages = {
 };
 const t = i18n.translator(messages)
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { DisplayText, Edge, Flow, FlowNode, Scope, ModuleHost, PackageInfo, EditorContext, EditorUpdate } from '@protein-workbench/module-ui'
+import type { DisplayText, Edge, Flow, FlowNode, Scope, PortSource, ModuleHost, PackageInfo, EditorContext, EditorUpdate } from '@protein-workbench/module-ui'
 import { client, type Catalog, type Project, type Run } from './host-client'
 import { loadExtensions, type LoadedExtensions } from './host-ui'
 import { ParameterFields } from './ParameterFields'
 import { ModuleManagement } from './ModuleManagement'
-import { WorkflowCanvas, connectionProblem, CanvasToolPicker } from './WorkflowCanvas'
+import { WorkflowCanvas, CanvasToolPicker } from './WorkflowCanvas'
 import { ScopeEditor } from './ScopeEditor'
-import { callLabel, callPath, copyNode, declarationFor, flowAt, replaceFlow } from './flow-model'
+import { callPath, connectEdge, copySelectedNodes, declarationFor, disconnectEdge, filterSources, fixedInputs, flowAt, removeNodes, replaceFlow, setPortSources } from './flow-model'
+import { EditorSamples, sampleBatches, type GuardedEditorContext, type SampleSource } from './EditorSamples'
+import { PortSources } from './PortSources'
 
 class ExtensionBoundary extends Component<{ children: ReactNode; onReturn?: () => void }, { error: string }> {
   state = { error: '' }
@@ -613,12 +547,12 @@ export default function App() {
   const [focusRequest,setFocusRequest]=useState<{id:string;token:number}>()
   const [projectMenu, setProjectMenu] = useState(false)
   const [modulesOpen, setModulesOpen] = useState(false)
-  const [importAction, setImportAction] = useState('')
+  const [moduleAction, setModuleAction] = useState('')
   const [resultRun, setResultRun] = useState('')
   const [resultCall, setResultCall] = useState('')
   const [useTarget, setUseTarget] = useState('')
   const [usePort, setUsePort] = useState('')
-  const [workspace, setWorkspace] = useState<{ editor: NonNullable<LoadedExtensions['editors']>[number]; context: EditorContext } | null>(null)
+  const [workspace, setWorkspace] = useState<{ editor: NonNullable<LoadedExtensions['editors']>[number]; context: GuardedEditorContext } | null>(null)
   const workspaceDirty = useRef(false)
   const workspaceToken = useRef<symbol | null>(null)
   const workspaceInteractions = useRef(new Set<string>())
@@ -681,6 +615,7 @@ export default function App() {
   const temporaryInteractions = useRef(new Set<string>())
   const packagesNow = useRef<PackageInfo[]>([])
   const [packages, setPackages] = useState<PackageInfo[]>([])
+  const packagesById = useMemo(() => new Map(packages.map(pkg => [pkg.id, pkg])), [packages])
   packagesNow.current = packages
   const [selectedPackage, setSelectedPackage] = useState('')
   const [viewer, setViewer] = useState('')
@@ -807,17 +742,17 @@ export default function App() {
     if (!activeScope) return
     const id = activeScope.id, parentPath = scopePath.slice(0, -1)
     change(current => {
-      let flow = replaceFlow(current.flow, parentPath, body => ({
-        ...body,
-        nodes: body.nodes.map(node => node.id === id ? {...node, scope, inputs: Object.fromEntries(Object.entries(node.inputs).filter(([port]) => scope.inputs[port]))} : node),
-        edges: body.edges.filter(edge => (edge.source !== id || scope.outputs[edge.source_port]) && (edge.target !== id || scope.inputs[edge.target_port])),
+      let flow = replaceFlow(current.flow, parentPath, body => {
+        const retained = filterSources(body, (source, target, port) =>
+          (target.id !== id || !!scope.inputs[port]) &&
+          (source.kind !== 'output' || source.node !== id || !!scope.outputs[source.port]))
+        return {...retained, nodes:retained.nodes.map(node => node.id === id ? {...node, scope} : node)}
+      })
+      if (parentPath.length) flow = replaceFlow(flow, parentPath.slice(0, -1), body => ({
+        ...body, nodes:body.nodes.map(node => node.id === parentPath.at(-1) && node.scope ? {
+          ...node, scope:{...node.scope, output_bindings:node.scope.output_bindings.filter(binding => binding.node !== id || scope.outputs[binding.port])},
+        } : node),
       }))
-      if (parentPath.length) flow = replaceFlow(flow, parentPath.slice(0, -1), body => ({...body, nodes: body.nodes.map(node => node.id === parentPath.at(-1) && node.scope ? {
-        ...node, scope: {...node.scope,
-          input_bindings: node.scope.input_bindings.filter(binding => binding.node !== id || scope.inputs[binding.port]),
-          output_bindings: node.scope.output_bindings.filter(binding => binding.node !== id || scope.outputs[binding.port]),
-        },
-      } : node)}))
       return {...current, flow}
     })
   }
@@ -1043,6 +978,12 @@ export default function App() {
     } catch (failure) { if (session === projectSession.current) fail(failure) }
     finally { setAdopting(false) }
   }
+  function applySourceEdits(flow: Flow, nodeId: string, edits: FlowNode['sources'], files: PackageInfo[]) {
+    let updated = flow
+    for (const [port, sources] of Object.entries(edits))
+      updated = setPortSources(updated, catalog, nodeId, port, sources, {packages:files, scopeNode:activeScope})
+    return updated
+  }
   const host = useMemo<ModuleHost>(() => {
     const origin = projectSession.current
     const path = scopePath
@@ -1068,7 +1009,7 @@ export default function App() {
           }
           activeProject()
           const files = await client.packages(current.id)
-          activeProject(); setPackages([...files, ...draftInputs.current]); return result
+          activeProject(); packagesNow.current = [...files, ...draftInputs.current]; setPackages(packagesNow.current); return result
         } finally {
           if (transfer) {
             pendingInputTransfers.current.delete(transfer)
@@ -1079,22 +1020,18 @@ export default function App() {
       async addNode(node) {
         activeProject()
         const id = crypto.randomUUID(), ownedNode = structuredClone(node)
-        changeFlow(flow => ({...flow, nodes:[...flow.nodes,{...ownedNode,id}]}), path); return id
+        changeFlow(flow => {
+          const next = {...flow, nodes:[...flow.nodes, {...ownedNode, id, sources:{}}]}
+          return applySourceEdits(next, id, ownedNode.sources, packagesNow.current)
+        }, path)
+        return id
       },
       async connect(edge) {
         const current = activeProject()
         const flow = flowAt(current.flow, path)!
-        const source = flow.nodes.find(node => node.id === edge.source)
-        const target = flow.nodes.find(node => node.id === edge.target)
-        const output = declarationFor(source, catalog)?.outputs[edge.source_port]
-        const input = declarationFor(target, catalog)?.inputs[edge.target_port]
-        const boundary = path.length ? flowAt(current.flow,path.slice(0,-1))?.nodes.find(node=>node.id===path.at(-1))?.scope : undefined
-        if (edge.source === edge.target) throw new Error(t("connect_different_nodes_use_explicit_subflow_feedback"))
-        if (flow.edges.some(item => JSON.stringify(item) === JSON.stringify(edge))) throw new Error(t("this_connection_already_exists"))
-        if (!output || !input || !input.accepts.includes(output.format)) throw new Error(t("port_formats_do_not_match_select_an"))
-        if (input.cardinality === 'one' && output.cardinality === 'many') throw new Error(t("cardinality_mismatch_a_many_output_requires_a"))
-        if (input.cardinality === 'one' && (target?.inputs[edge.target_port]?.length || flow.edges.some(item => item.target === edge.target && item.target_port === edge.target_port) || boundary?.input_bindings.some(item=>item.node===edge.target&&item.port===edge.target_port))) throw new Error(t("input_accepts_only_one_package"))
-        changeFlow(flow => ({...flow, edges:[...flow.edges,structuredClone(edge)]}), path)
+        const scopeNode = path.length ? flowAt(current.flow, path.slice(0, -1))?.nodes.find(node => node.id === path.at(-1)) : undefined
+        const connected = connectEdge(flow, catalog, edge, undefined, {packages:packagesNow.current, scopeNode})
+        changeFlow(() => connected, path)
       },
       async preview(interaction, inputs, parameters, options) {
         // The session survives harmless React renders, but never project changes.
@@ -1120,7 +1057,29 @@ export default function App() {
       readFile: client.readFile,
     }
   }, [project, locked, sourceCatalog, scopePath])
-  function editorContext(node: FlowNode, workspaceSession?: symbol): EditorContext {
+  function describeSource(source: PortSource): string {
+    if (source.kind === 'package') {
+      const pkg = packagesById.get(source.id)
+      return pkg ? packageDescription(pkg) : t('selected_packages_are_unavailable', {0:source.id})
+    }
+    if (source.kind === 'boundary') return (activeScope?.scope?.inputs[source.port]?.name ?? source.port) + ' · ' + t('subflow')
+    const index = activeFlow!.nodes.findIndex(item => item.id === source.node)
+    const declaration = declarationFor(activeFlow!.nodes[index], catalog)
+    return [String(index + 1).padStart(2, '0'), declaration?.name, declaration?.outputs[source.port]?.name ?? source.port].filter(Boolean).join(' · ')
+  }
+  const nodeSamples = new Map<string, Record<string, SampleSource[]>>()
+  function samplesFor(node: FlowNode) {
+    const cached = nodeSamples.get(node.id)
+    if (cached) return cached
+    const inputs = declarationFor(node, catalog)?.inputs ?? {}
+    const groups = Object.fromEntries(Object.entries(inputs).map(([port, input]) => [
+      port, (node.sources[port] ?? []).map(source => ({source, label:describeSource(source),
+        batches:sampleBatches(source, scopePath, runs, packagesById, input.accepts, resultName)})),
+    ]))
+    nodeSamples.set(node.id, groups)
+    return groups
+  }
+  function editorContext(node: FlowNode, workspaceSession?: symbol): GuardedEditorContext {
     const session = projectSession.current, revision = draftRevision.current, projectId = project!.id
     const path = scopePath
     const declaration = declarationFor(node, catalog)
@@ -1132,8 +1091,8 @@ export default function App() {
       if (runningNow.current || deletingProject.current === projectId || (savingNow.current && current.tutorial)) throw new Error(t("project_is_running_saving_or_being_deleted"))
       return current
     }
-    const edges = activeFlow!.edges.filter(edge => edge.source === node.id || edge.target === node.id)
-    const boundaryBindings = activeScope?.scope?.input_bindings.filter(binding=>binding.node===node.id) ?? []
+    const groups = samplesFor(node)
+    const fixed = fixedInputs(node)
     let parameters = parameterSnapshots.current.get(node.parameters)
     if (!parameters) {
       parameters = frozenParameterCopy(node.parameters)
@@ -1162,64 +1121,48 @@ export default function App() {
       async cancelPreview(id) {workspaceInteractions.current.delete(id);await host.cancelPreview(id)},
     } : host
     return {
-      projectId, nodeId: node.id, revision, parameters, bindings: structuredClone(node.inputs), edges: structuredClone(edges), host: editorHost,
-      document: packagesNow.current.find(item => item.id === node.document),
+      projectId, nodeId:node.id, revision, parameters, sources:structuredClone(node.sources), host:editorHost,
+      document: packagesById.get(node.document ?? ''),
       inputs: Object.fromEntries(Object.entries(declaration?.inputs ?? {}).map(([port, input]) => {
-        const ids = node.inputs[port] ?? []
-        const selected = ids.flatMap(id => packagesNow.current.filter(item => item.id === id))
-        const missing = ids.filter(id => !selected.some(item => item.id === id))
-        const connected = edges.some(edge => edge.target === node.id && edge.target_port === port) || boundaryBindings.some(binding=>binding.port===port)
-        const unavailable = missing.length ? t("selected_packages_are_unavailable", {"0": missing.join(', ')}) : connected ? t("connected_input_requires_a_delivered_package_selected") : !ids.length ? t("no_delivered_package_is_selected_for", {"0": port, "1": input.required ? t('required_suffix') : ''}) : undefined
-        const available = runs.flatMap((run, runIndex) => Object.entries(run.nodes).flatMap(([callId, result]) => {
-          const sourceId = result.location?.node_id ?? callId
-          if (result.status !== 'succeeded' || JSON.stringify(callPath(run, callId)) !== JSON.stringify(path)) return []
-          return edges.filter(edge => edge.target === node.id && edge.target_port === port && edge.source === sourceId).flatMap(edge =>
-            (result.outputs[edge.source_port] ?? []).flatMap(id => {
-              const pkg = packagesNow.current.find(item => item.id === id && input.accepts.includes(item.format))
-              return pkg ? [{package: structuredClone(pkg), label: t("run", {"0": runIndex + 1, "1": callLabel(run, callId), "2": edge.source_port})}] : []
-            }))
-        }))
-        return [port, {packages: structuredClone(selected), available, ...(unavailable ? {unavailable} : {})}]
+        const ids = fixed[port] ?? []
+        const missing = ids.filter(id => !packagesById.has(id))
+        const selected = ids.flatMap(id => packagesById.get(id) ?? [])
+        const dynamic = groups[port].some(group => group.source.kind !== 'package')
+        const available = groups[port].flatMap(group => group.batches.flatMap(batch =>
+          batch.packages.map((pkg, index) => ({package:pkg, label:batch.label + (batch.packages.length > 1 ? ' · ' + (index + 1) : '')}))))
+        const unavailable = missing.length ? t("selected_packages_are_unavailable", {0:missing.join(', ')})
+          : dynamic ? t("connected_input_requires_a_delivered_package_selected")
+          : !ids.length ? t("no_delivered_package_is_selected_for", {0:port, 1:input.required ? t('required_suffix') : ''}) : undefined
+        return [port, structuredClone({packages:selected, samples:dynamic ? [] : selected, available, unavailable})]
       })),
-      async update(update: EditorUpdate) {
+      async update(update: EditorUpdate, isCurrent = () => true) {
         const parameters = update.parameters ? structuredClone(update.parameters) : undefined
-        currentTarget()
-        if ((await client.project(projectId)).running) throw new Error(t("project_is_running_wait_before_accepting_edits"))
-        currentTarget()
-        let inputs = { ...node.inputs, ...update.inputs }
-        let document = node.document
-        if (update.document && update.delivery) throw new Error(t("accept_one_editor_document_or_input_at"))
-        const replace = update.replaceConnections ?? []
-        const additions = update.connections ?? []
-        const changedPorts = new Set([...Object.keys(update.inputs ?? {}), ...(update.delivery ? [update.delivery.port] : [])])
-        if (replace.some(port => !changedPorts.has(port))) throw new Error(t("connection_replacement_requires_an_explicit_input_update"))
-        const current = currentTarget()
-        for (const edge of additions) {
-          const source = flowAt(current.flow, path)?.nodes.find(item => item.id === edge.source)
-          const output = declarationFor(source, catalog)?.outputs[edge.source_port]
-          const input = declaration?.inputs[edge.target_port]
-          if (edge.target !== node.id || !replace.includes(edge.target_port) || !input || !output || !input.accepts.includes(output.format) || (input.cardinality === 'one' && output.cardinality === 'many')) throw new Error(t("replacement_connection_does_not_match_the_current"))
+        function check() {
+          if (!isCurrent()) throw new Error(t("editor_draft_changed_preview_the_current_node"))
+          return currentTarget()
         }
-        if (new Set(additions.map(edge => JSON.stringify(edge))).size !== additions.length) throw new Error(t("duplicate_replacement_connection"))
-        function validateBindings(values: Record<string, string[]>, extra?: PackageInfo) {
-          for (const port of changedPorts) {
-            const input = declaration?.inputs[port]
-            if (!input) throw new Error(t("unknown_input_port", {"0": port}))
-            const ids = values[port] ?? []
-            const incoming = [...edges.filter(edge => !replace.includes(edge.target_port)), ...additions].filter(edge => edge.target === node.id && edge.target_port === port).length + boundaryBindings.filter(binding=>binding.port===port).length
-            if (input.cardinality === 'one' && ids.length + incoming > 1) throw new Error(t("input_accepts_only_one_package_explicitly_replace"))
-            for (const id of ids) {
-              const pkg = extra?.id === id ? extra : packagesNow.current.find(item => item.id === id)
-              if (!pkg || pkg.project_id !== projectId || !input.accepts.includes(pkg.format)) throw new Error(t("input_package_is_unavailable_or_has_an", {"0": port}))
-            }
-          }
+        check()
+        const edits = structuredClone(update.sources ?? {})
+        let document = node.document
+        let receivedPackage: PackageInfo | undefined
+        if (update.document && update.delivery) throw new Error(t("accept_one_editor_document_or_input_at"))
+        function apply(flow: Flow) {
+          const files = receivedPackage ? [...packagesNow.current, receivedPackage] : packagesNow.current
+          const next = applySourceEdits(flow, node.id, edits, files)
+          return {...next, nodes:next.nodes.map(item => item.id === node.id ? {
+            ...item, ...(parameters ? {parameters} : {}), ...(document ? {document} : {}),
+          } : item)}
         }
         if (update.delivery || update.document) {
+          // Package acceptance writes to the host. Pure workflow edits commit to
+          // the local draft immediately so the next Save sees the accepted edit.
+          if ((await client.project(projectId)).running) throw new Error(t("project_is_running_wait_before_accepting_edits"))
+          check()
           const delivery = update.delivery ?? update.document!
           if ('interaction' in delivery && !temporaryInteractions.current.has(delivery.interaction)) throw new Error(t("preview_has_ended_create_a_new_preview"))
           if ('port' in delivery) {
             if (!declaration?.inputs[delivery.port]) throw new Error(t("unknown_delivery_input_port"))
-            validateBindings({...inputs, [delivery.port]: []})
+            if (Object.hasOwn(edits, delivery.port)) throw new Error(t("duplicate_delivery_source"))
           } else if (!declaration?.document_format) throw new Error(t("this_node_does_not_accept_editor_documents"))
           const transfer = project!.tutorial ? {session} : null
           if (transfer) { pendingInputTransfers.current.add(transfer); setInputTransfers(count => count + 1) }
@@ -1227,30 +1170,24 @@ export default function App() {
             const received = 'interaction' in delivery ? await client.acceptInteraction(delivery.interaction, delivery.output) : await client.createInput(projectId, delivery.input)
             try {
               if ((await client.project(projectId)).running) throw new Error(t("project_is_running_wait_before_accepting_edits"))
-              currentTarget()
+              check()
+              receivedPackage = received
+              if ('port' in delivery) edits[delivery.port] = [{kind:'package', id:received.id}]
+              else {
+                if (received.project_id !== projectId || received.format !== declaration?.document_format) throw new Error(t("editor_document_format_does_not_match_this"))
+                document = received.id
+              }
+              changeFlow(apply, path)
             } catch (failure) {
               if (received.project_id === 'tutorial') await client.discardDraftInput(received.id)
               throw failure
-            }
-            if ('port' in delivery) {
-              inputs = {...inputs, [delivery.port]: [received.id]}
-              validateBindings(inputs, received)
-            } else {
-              if (received.project_id !== projectId || received.format !== declaration?.document_format) throw new Error(t("editor_document_format_does_not_match_this"))
-              document = received.id
-              validateBindings(inputs)
             }
             if (project!.tutorial) draftInputs.current.push(received)
             packagesNow.current = [...packagesNow.current, received]; setPackages(packagesNow.current)
           } finally {
             if (transfer) { pendingInputTransfers.current.delete(transfer); if (session === projectSession.current) setInputTransfers([...pendingInputTransfers.current].filter(item => item.session === session).length) }
           }
-        } else validateBindings(inputs)
-        currentTarget()
-        changeFlow(flow => ({...flow,
-          nodes: flow.nodes.map(item => item.id === node.id ? {...item, ...(parameters ? {parameters} : {}), inputs, ...(document ? {document} : {})} : item),
-          edges: [...flow.edges.filter(edge => !(edge.target === node.id && replace.includes(edge.target_port))), ...additions],
-        }), path)
+        } else changeFlow(apply, path)
         const accepted = update.document ?? update.delivery
         if (accepted && 'interaction' in accepted) {
           const token = accepted.interaction
@@ -1276,7 +1213,7 @@ export default function App() {
       for (const values of Object.values(result.outputs)) if(values.includes(pkg.id))return t("run_2", {"0": index+1, "1": resultName(run,id), "2": values.length>1?' · '+(values.indexOf(pkg.id)+1):''})
     }
     function inputName(flow: Flow):string|undefined {
-      for(const node of flow.nodes){if(node.document===pkg.id||Object.values(node.inputs).some(ids=>ids.includes(pkg.id)))return declarationFor(node,catalog)?.name;if(node.scope){const found=inputName(node.scope.body);if(found)return found}}
+      for(const node of flow.nodes){if(node.document===pkg.id||Object.values(fixedInputs(node)).some(ids=>ids.includes(pkg.id)))return declarationFor(node,catalog)?.name;if(node.scope){const found=inputName(node.scope.body);if(found)return found}}
     }
     return `${project?inputName(project.flow)??t("input_files"):t("input_files")} · ${packages.indexOf(pkg)+1}`
   }
@@ -1288,13 +1225,16 @@ export default function App() {
   useEffect(()=>{if(!resultsOpen)return;if(!resultPackages.some(item=>item.pkg.id===selectedPackage)){setSelectedPackage(resultPackages[0]?.pkg.id??'');setViewer('')}},[resultsOpen,viewedRun?.id,viewedCall,packages,selectedPackage])
   function openNodeResults(node: FlowNode) {
     const match=[...runs].reverse().flatMap(run=>Object.entries(run.nodes).filter(([id,result])=>(result.location?.node_id??id)===node.id&&callPath(run,id).join('/')===scopePath.join('/')).map(([id])=>({run,id})))[0]
-    setResultRun(match?.run.id??'inputs');setResultCall(match?.id??'');setSelectedPackage(match?Object.values(match.run.nodes[match.id].outputs).flat()[0]??'':node.document??Object.values(node.inputs).flat()[0]??'');setViewer('');setResultsOpen(true)
+    setResultRun(match?.run.id??'inputs');setResultCall(match?.id??'');setSelectedPackage(match?Object.values(match.run.nodes[match.id].outputs).flat()[0]??'':node.document??Object.values(fixedInputs(node)).flat()[0]??'');setViewer('');setResultsOpen(true)
   }
-  async function useResult() {
-    const node=activeFlow?.nodes.find(item=>item.id===useTarget)
-    if(!node||!selected||!usePort)return
-    await editorContext(node).update({inputs:{[usePort]:[selected.id]},replaceConnections:[usePort]})
-    setNotice(t("applied_to")+(declarationFor(node,catalog)?.name??t("node")));setUseTarget('');setUsePort('')
+  const resultTarget = activeFlow?.nodes.find(node => node.id === useTarget)
+  const resultPort = declarationFor(resultTarget, catalog)?.inputs[usePort]
+  async function useResult(append: boolean) {
+    if (!resultTarget || !selected || !resultPort) return
+    const previous = append ? resultTarget.sources[usePort] ?? [] : []
+    await editorContext(resultTarget).update({sources:{[usePort]:[...previous, {kind:'package', id:selected.id}]}})
+    setNotice(t('applied_to') + (declarationFor(resultTarget,catalog)?.name ?? t('node')))
+    setUseTarget(''); setUsePort('')
   }
   function updateNode(id: string, update: Partial<FlowNode>) {
     const ownedUpdate = update.parameters ? {...update, parameters: structuredClone(update.parameters)} : update
@@ -1302,30 +1242,39 @@ export default function App() {
   }
 
   async function connectCanvas(edge: Edge, replacingIndex?: number) {
-    const flow = activeFlow!
-    const problem = connectionProblem(flow, catalog, edge, replacingIndex)
-    if (problem) throw new Error(problem)
-    const input = declarationFor(flow.nodes.find(node => node.id === edge.target), catalog)?.inputs[edge.target_port]
-    if (input?.cardinality === 'one' && activeScope?.scope?.input_bindings.some(binding => binding.node === edge.target && binding.port === edge.target_port)) throw new Error(t("this_input_is_connected_to_the_subflow"))
-    changeFlow(current => ({...current, edges: [...current.edges.filter((_, index) => index !== replacingIndex), structuredClone(edge)]}))
+    changeFlow(flow => connectEdge(flow, catalog, edge, replacingIndex, {packages:packagesNow.current, scopeNode:activeScope}))
   }
   function addCanvasNode(type: string, position: {x:number;y:number}) {
     const id = crypto.randomUUID()
-    const scope = type==='host.map'||type==='host.repeat'?{inputs:{},outputs:{},body:{nodes:[],edges:[]},input_bindings:[],output_bindings:[],...(type==='host.map'?{item_input:''}:{rounds:2,feedback:{}})}:undefined
-    change(current => ({...current, flow: replaceFlow(current.flow, scopePath, flow => ({...flow, nodes: [...flow.nodes, {id,type,parameters:{},inputs:{},...(scope?{scope}:{})}]})), layout: {...current.layout, [id]:position}}))
+    const scope = type==='host.map'||type==='host.repeat'?{inputs:{},outputs:{},body:{nodes:[]},output_bindings:[],...(type==='host.map'?{item_input:''}:{rounds:2,feedback:{}})}:undefined
+    change(current => ({...current, flow: replaceFlow(current.flow, scopePath, flow => ({...flow, nodes: [...flow.nodes, {id,type,parameters:{},sources:{},...(scope?{scope}:{})}]})), layout: {...current.layout, [id]:position}}))
   }
   function copyCanvasNodes(ids: string[]) {
-    const copies = activeFlow!.nodes.filter(node => ids.includes(node.id)).map(node => ({original:node.id, node:{...copyNode(node),id:crypto.randomUUID()}}))
-    change(current => ({...current, flow: replaceFlow(current.flow, scopePath, flow => ({...flow, nodes:[...flow.nodes,...copies.map(item=>item.node)]})), layout:{...current.layout,...Object.fromEntries(copies.map(item=>[item.node.id,{x:(current.layout[item.original]?.x??(28+activeFlow!.nodes.findIndex(node=>node.id===item.original)%3*380))+36,y:(current.layout[item.original]?.y??(24+Math.floor(activeFlow!.nodes.findIndex(node=>node.id===item.original)/3)*280))+36}]))}}))
+    change(current => {
+      const level = flowAt(current.flow, scopePath)!
+      const copies = copySelectedNodes(level, ids)
+      const layout = {...current.layout}
+      for (const {original, node, descendants} of copies) {
+        const position = layout[original]
+        const index = level.nodes.findIndex(item => item.id === original)
+        layout[node.id] = {x:(position?.x ?? 28 + index % 3 * 380) + 36, y:(position?.y ?? 24 + Math.floor(index / 3) * 280) + 36}
+        for (const [child, duplicate] of descendants) {
+          if (layout[child]) layout[duplicate] = {...layout[child]}
+        }
+      }
+      return {...current, layout, flow:replaceFlow(current.flow, scopePath, flow => ({
+        ...flow, nodes:[...flow.nodes, ...copies.map(copy => copy.node)],
+      }))}
+    })
   }
   function removeCanvasNodes(ids: string[]) {
     change(current => {
-      let flow = replaceFlow(current.flow, scopePath, body => ({...body,nodes:body.nodes.filter(node=>!ids.includes(node.id)),edges:body.edges.filter(edge=>!ids.includes(edge.source)&&!ids.includes(edge.target))}))
-      if (scopePath.length) flow = replaceFlow(flow,scopePath.slice(0,-1),body=>({...body,nodes:body.nodes.map(node=>node.id===scopePath.at(-1)&&node.scope?{...node,scope:{...node.scope,input_bindings:node.scope.input_bindings.filter(binding=>!ids.includes(binding.node)),output_bindings:node.scope.output_bindings.filter(binding=>!ids.includes(binding.node))}}:node)}))
+      let flow = replaceFlow(current.flow, scopePath, body => removeNodes(body, ids))
+      if (scopePath.length) flow = replaceFlow(flow,scopePath.slice(0,-1),body=>({...body,nodes:body.nodes.map(node=>node.id===scopePath.at(-1)&&node.scope?{...node,scope:{...node.scope,output_bindings:node.scope.output_bindings.filter(binding=>!ids.includes(binding.node))}}:node)}))
       return {...current,flow,layout:Object.fromEntries(Object.entries(current.layout).filter(([id])=>!ids.includes(id)))}
     })
   }
-  function disconnect(index: number) { changeFlow(flow=>({...flow,edges:flow.edges.filter((_,i)=>i!==index)})) }
+  function disconnect(index: number) { changeFlow(flow => disconnectEdge(flow, index)) }
   function locateCall(run: Run, id: string) {
     const original = run.nodes[id]?.location?.node_id ?? id
     const path = callPath(run,id)
@@ -1336,7 +1285,7 @@ export default function App() {
   const canvasCatalog={...catalog,nodes:[...catalog.nodes,...(['host.map','host.repeat'].map(id=>({id,name:id==='host.map'?t("for_each"):t("repeat"),module_id:'host',inputs:{},outputs:{},parameters:{}})))]}
   const WorkspaceEditor = workspace?.editor.component
   return <div className="workbench workbench-fullscreen"><div className="workbench-base" inert={!!workspace}>
-    <header><div className="project-menu-anchor"><button className="project-trigger" aria-expanded={projectMenu} onClick={()=>setProjectMenu(!projectMenu)}>{project?.name??t("project")} ▾</button>{projectMenu&&<div className="project-menu"><button onClick={()=>{setManagementOpen(true);setProjectMenu(false)}}>{t("new_open")}</button><button disabled={!project||locked||saving} onClick={()=>{setProjectMenu(false);void copyProject().catch(fail)}}>{t("duplicate_project")}</button><button onClick={()=>{setModulesOpen(true);setProjectMenu(false)}}>{t("modules")}</button><details><summary>{t("more_imports")}</summary>{extensions.actions?.map(action=><button key={action.id} onClick={()=>{setImportAction(action.id);setProjectMenu(false)}}>{text(action.name)}</button>)}</details><button disabled={!project||project.tutorial||locked||saving} onClick={()=>{setProjectMenu(false);void deleteProject()}}>{t("delete_project")}</button></div>}</div>
+    <header><div className="project-menu-anchor"><button className="project-trigger" aria-expanded={projectMenu} onClick={()=>setProjectMenu(!projectMenu)}>{project?.name??t("project")} ▾</button>{projectMenu&&<div className="project-menu"><button onClick={()=>{setManagementOpen(true);setProjectMenu(false)}}>{t("new_open")}</button><button disabled={!project||locked||saving} onClick={()=>{setProjectMenu(false);void copyProject().catch(fail)}}>{t("duplicate_project")}</button><button onClick={()=>{setModulesOpen(true);setProjectMenu(false)}}>{t("modules")}</button>{!!extensions.actions?.length&&<details><summary>{t("module_actions")}</summary>{extensions.actions?.map(action=><button key={action.id} onClick={()=>{setModuleAction(action.id);setProjectMenu(false)}}>{text(action.name)}</button>)}</details>}<button disabled={!project||project.tutorial||locked||saving} onClick={()=>{setProjectMenu(false);void deleteProject()}}>{t("delete_project")}</button></div>}</div>
     {dirty&&<span className="unsaved-dot" title={t("unsaved")} aria-label={t("unsaved")}/>}<div className="header-spacer"/><LanguagePicker/>
     <button aria-label={t("undo")} title={t("undo")} disabled={locked||!undoStack.current.length} onClick={()=>restoreHistory()}>↶</button><button aria-label={t("redo")} title={t("redo")} disabled={locked||!redoStack.current.length} onClick={()=>restoreHistory(true)}>↷</button>
     <button aria-expanded={resultsOpen} onClick={()=>setResultsOpen(!resultsOpen)}>{t("results")}</button><button disabled={!project||locked||saving||waitingForTeachingInputs} onClick={()=>save().catch(fail)}>{saving?t("saving"):t("save")}</button><button className="primary" disabled={!project||locked||saving||waitingForTeachingInputs} onClick={()=>run().catch(fail)}>{t("run_3")}</button>{running&&<button disabled={submittingRun.current||!cancellableRuns.length} onClick={()=>void cancelRun()}>{t("stop")}</button>}</header>
@@ -1344,7 +1293,7 @@ export default function App() {
     {notice&&<p role="status">{notice}</p>}
     {managementOpen&&<aside className="workbench-management" aria-label={t("project")}><div className="panel-heading"><h2>{t("project")}</h2><button aria-label={t("close_projects")} onClick={()=>setManagementOpen(false)}>×</button></div><button disabled={projectBusy} onClick={()=>{void openTutorial().then(()=>setManagementOpen(false)).catch(fail)}}>{t("open_example")}</button><form onSubmit={e=>{e.preventDefault();void createProject().then(()=>setManagementOpen(false)).catch(fail)}}><label>{t("project_name")}<input value={projectName} onChange={e=>setProjectName(e.target.value)}/></label><button disabled={projectBusy}>{t("create")}</button></form><ul>{projects.map(item=><li key={item.id}><button disabled={projectBusy} onClick={()=>open(item.id).then(()=>setManagementOpen(false)).catch(fail)}>{item.name}</button></li>)}</ul></aside>}
     {modulesOpen&&<aside className="workbench-management" aria-label={t("modules")}><div className="panel-heading"><h2>{t("modules")}</h2><button aria-label={t("close_modules")} onClick={()=>setModulesOpen(false)}>×</button></div><ModuleManagement modules={catalog.modules} disabled={locked} refresh={refresh} invalidateRefresh={invalidateRefresh} fail={fail}/></aside>}
-    {importAction&&<aside className="workbench-management"><div className="panel-heading"><h2>{text(extensions.actions?.find(action=>action.id===importAction)?.name)}</h2><button aria-label={t("close_import")} onClick={()=>setImportAction('')}>×</button></div>{extensions.actions?.filter(action=>action.id===importAction).map(action=><ExtensionBoundary key={action.id}><action.component host={host}/></ExtensionBoundary>)}</aside>}
+    {moduleAction&&<aside className="workbench-management"><div className="panel-heading"><h2>{text(extensions.actions?.find(action=>action.id===moduleAction)?.name)}</h2><button aria-label={t("close_action")} onClick={()=>setModuleAction('')}>×</button></div>{extensions.actions?.filter(action=>action.id===moduleAction).map(action=><ExtensionBoundary key={action.id}><action.component host={host}/></ExtensionBoundary>)}</aside>}
     <main>{waitingForTeachingInputs&&<p role="status">{t("loading_input_files")}</p>}{project&&<>
         <section key={projectSession.current} className="canvas" aria-label={t("node_canvas")} ref={canvas}>
           <nav hidden={!scopePath.length} className="scope-navigation" aria-label={t("subflow_navigation")}><button onClick={()=>navigateScope([])} disabled={!scopePath.length}>{t("canvas")}</button>{scopePath.map((id,index)=><button key={id} disabled={index===scopePath.length-1} onClick={()=>navigateScope(scopePath.slice(0,index+1))}>{index+1}: {declarationFor(flowAt(project.flow,scopePath.slice(0,index))?.nodes.find(node=>node.id===id),catalog)?.name??id}</button>)}</nav>
@@ -1355,13 +1304,16 @@ export default function App() {
             onMove={(id,position)=>change(current=>({...current,layout:{...current.layout,[id]:{...current.layout[id],...position}}}))} onDisconnect={disconnect}
             onConnect={connectCanvas} onAdd={addCanvasNode} onCopy={copyCanvasNodes} onDelete={removeCanvasNodes}
             onMoveMany={positions=>change(current=>({...current,layout:{...current.layout,...positions}}))}
-            renderNodeResult={node=>{const record=[...runs].reverse().find(run=>Object.entries(run.nodes).some(([id,r])=>(r.location?.node_id??id)===node.id&&callPath(run,id).join('/')===scopePath.join('/')));const calls=record?Object.entries(record.nodes).filter(([id,r])=>(r.location?.node_id??id)===node.id&&callPath(record,id).join('/')===scopePath.join('/')):[];return calls.length||node.document||Object.values(node.inputs).some(ids=>ids.length)?<button onClick={()=>openNodeResults(node)}>{calls.some(([,r])=>r.status==='failed')?t("failed_view"):calls.some(([,r])=>r.status==='running')?t("running"):t("results_2")}</button>:null}}
+            renderNodeResult={node=>{const record=[...runs].reverse().find(run=>Object.entries(run.nodes).some(([id,r])=>(r.location?.node_id??id)===node.id&&callPath(run,id).join('/')===scopePath.join('/')));const calls=record?Object.entries(record.nodes).filter(([id,r])=>(r.location?.node_id??id)===node.id&&callPath(record,id).join('/')===scopePath.join('/')):[];return calls.length||node.document||Object.values(fixedInputs(node)).some(ids=>ids.length)?<button onClick={()=>openNodeResults(node)}>{calls.some(([,r])=>r.status==='failed')?t("failed_view"):calls.some(([,r])=>r.status==='running')?t("running"):t("results_2")}</button>:null}}
             renderNodeSummary={node=> {
               const editor = extensions.editors?.find(item=>item.node===node.type)
               const declaration = declarationFor(node,catalog)
               const InlineEditor=editor?.inline?editor.component:null
               return <>
-                {InlineEditor&&<ExtensionBoundary key={node.id+editor?.installation_id}><InlineEditor context={editorContext(node)} parameters={node.parameters} readOnly={locked} onChange={(parameters: Record<string,unknown>)=>updateNode(node.id,{parameters})}/></ExtensionBoundary>}
+                {InlineEditor && <ExtensionBoundary key={node.id + editor?.installation_id}>
+                  <InlineEditor context={editorContext(node)} parameters={node.parameters} readOnly={locked}
+                    onChange={(parameters: Record<string,unknown>) => updateNode(node.id, {parameters})}/>
+                </ExtensionBoundary>}
                 {editor?.workspace && <button disabled={locked} onClick={()=>openWorkspace(node,editor)}>{text(editor.workspace.openLabel) || t("open", {"0": text(editor.workspace.title)})}</button>}
                 {Object.entries(declaration?.tools??{}).map(([slot,contract])=><label key={slot}>{t("tool")}<CanvasToolPicker label={t("tool_2", {"0": declaration?.name})} disabled={locked} value={node.tools?.[slot]??''} options={[{id:'',name:t("select_tool")},...(catalog.tools??[]).filter(tool=>tool.slot===contract.id)]} onChange={value=>updateNode(node.id,{tools:{...node.tools,[slot]:value},tool_parameters:{...node.tool_parameters,[slot]:{}}})} /></label>)}
               </>
@@ -1376,22 +1328,36 @@ export default function App() {
               if (!liveProject.current || editorSession !== projectSession.current || context.projectId !== currentProject.current?.id || context.revision !== draftRevision.current || scopePathNow.current.join('/')!==scopePath.join('/') || !flowAt(currentProject.current.flow, scopePath)?.nodes.some(item => item.id === node.id && item.type === node.type)) throw new Error(t("editor_draft_changed_reopen_the_current_node"))
               if (runningNow.current || deletingProject.current === context.projectId || (savingNow.current && currentProject.current.tutorial)) throw new Error(t("project_is_running_saving_or_being_deleted"))
             }
-            return <article className="node" key={node.id}>
-              {!declaration&&<p role="alert">{t("the_module_for_this_node_is_not")}</p>}
-              {node.scope ? <button onClick={()=>navigateScope([...scopePath,node.id])}>{t("open_subflow")}</button> : editor?.workspace || editor?.inline ? null : Editor ? <ExtensionBoundary key={node.id + editor?.installation_id}><Editor context={context} parameters={context.parameters} readOnly={locked} onChange={(parameters: Record<string, unknown>) => {
-                try {
-                  currentEditorTarget()
-                  updateNode(node.id, {parameters})
-                } catch (failure) { fail(failure) }
+            const renderEditor = (current: EditorContext) => Editor && <Editor context={current} parameters={current.parameters}
+              readOnly={locked} onChange={(parameters: Record<string, unknown>) => {
+                if (editor?.samplePorts?.length) { void current.update({parameters}).catch(fail); return }
+                try { currentEditorTarget(); updateNode(node.id, {parameters}) } catch (failure) { fail(failure) }
               }} onDraftChange={() => {
-                try { currentEditorTarget(); markDirty(true); setNotice('') }
-                catch (failure) { fail(failure) }
-              }} /></ExtensionBoundary> : <ParameterFields schema={declaration?.parameters??{}} value={node.parameters} disabled={locked} onChange={(parameters: Record<string,unknown>)=>updateNode(node.id,{parameters})}/> }
+                try { currentEditorTarget(); markDirty(true); setNotice('') } catch (failure) { fail(failure) }
+              }}/>
+            return <article className="node" key={node.id}>
+              {!declaration && <p role="alert">{t("the_module_for_this_node_is_not")}</p>}
+              {node.scope ? <button onClick={() => navigateScope([...scopePath,node.id])}>{t("open_subflow")}</button>
+                : editor?.workspace || editor?.inline ? null
+                : Editor ? <ExtensionBoundary key={node.id + editor.installation_id}>
+                  {editor.samplePorts?.length ? <EditorSamples key={JSON.stringify(node.sources)}
+                    context={context} disabled={locked}
+                    ports={Object.fromEntries(editor.samplePorts.map(port => [port, samplesFor(node)[port] ?? []]))}
+                    inputNames={Object.fromEntries(Object.entries(declaration?.inputs ?? {}).map(([port, input]) => [port, input.name ?? port]))}>
+                    {renderEditor}
+                  </EditorSamples> : renderEditor(context)}
+                </ExtensionBoundary>
+                : <ParameterFields schema={declaration?.parameters ?? {}} value={node.parameters} disabled={locked} onChange={parameters => updateNode(node.id, {parameters})}/>}
               {Object.entries(declaration?.tools ?? {}).map(([slot, contract]) => {
                 const tool=catalog.tools?.find(item=>item.id===node.tools?.[slot]&&item.slot===contract.id)
                 return tool&&<fieldset key={slot} disabled={locked}><legend>{t("parameters")}</legend><ParameterFields schema={tool.parameters} value={node.tool_parameters?.[slot]??{}} disabled={locked} onChange={parameters=>updateNode(node.id,{tool_parameters:{...node.tool_parameters,[slot]:parameters}})}/></fieldset>
               })}
-              {!!Object.keys(declaration?.inputs??{}).length&&<details className="node-inputs"><summary>{t("input_sources")}</summary>{Object.entries(declaration?.inputs??{}).map(([port,input])=>{const connected=activeFlow!.edges.find(edge=>edge.target===node.id&&edge.target_port===port);return <label key={port}>{input.name??port}{connected&&<small>{t("connected")}{declarationFor(activeFlow!.nodes.find(item=>item.id===connected.source),catalog)?.name??t("upstream_node")}</small>}<select disabled={locked} multiple={input.cardinality==='many'} value={input.cardinality==='many'?node.inputs[port]??[]:node.inputs[port]?.[0]??''} onChange={e=>{const ids=Array.from(e.target.selectedOptions).map(option=>option.value).filter(Boolean);void editorContext(node).update({inputs:{[port]:ids},...(ids.length?{replaceConnections:[port]}:{})}).catch(fail)}}><option value="">{connected?t("use_connection"):t("not_selected")}</option>{packages.filter(pkg=>input.accepts.includes(pkg.format)).map(pkg=><option key={pkg.id} value={pkg.id}>{packageDescription(pkg)}</option>)}</select></label>})}</details>}
+              {!!Object.keys(declaration?.inputs ?? {}).length && <details className="node-inputs"><summary>{t('input_sources')}</summary>
+                {Object.entries(declaration?.inputs ?? {}).map(([port, input]) => <PortSources key={port} name={input.name ?? port}
+                  many={input.cardinality === 'many'} sources={node.sources[port] ?? []} packages={packages.filter(pkg => input.accepts.includes(pkg.format))}
+                  describe={describeSource} disabled={locked}
+                  onChange={sources => { void context.update({sources:{[port]:sources}}).catch(fail) }}/>)}
+              </details>}
 
             </article>
           }} />
@@ -1406,7 +1372,9 @@ export default function App() {
 
             {Viewer&&<ExtensionBoundary key={selected.id+activeViewer?.id+activeViewer?.installation_id}><Viewer package={selected} host={host}/></ExtensionBoundary>}
             {viewers.length>1&&<details><summary>{t("view_as")}</summary><select aria-label={t("view_as")} value={activeViewer?.id??''} onChange={e=>setViewer(e.target.value)}>{viewers.map(item=><option key={item.id} value={item.id}>{text(item.name)}</option>)}</select></details>}
-            <div className="result-actions"><a href={client.exportUrl(selected.id)} download>{t("download_zip")}</a><details><summary>{t("use_in_a_node")}</summary><select aria-label={t("target_node")} value={useTarget} onChange={e=>{setUseTarget(e.target.value);setUsePort('')}}><option value="">{t("select_node")}</option>{activeFlow!.nodes.filter(node=>Object.values(declarationFor(node,catalog)?.inputs??{}).some(input=>input.accepts.includes(selected.format))).map(node=><option key={node.id} value={node.id}>{String(activeFlow!.nodes.indexOf(node)+1).padStart(2,'0')} {declarationFor(node,catalog)?.name}</option>)}</select><select aria-label={t("target_port")} value={usePort} onChange={e=>setUsePort(e.target.value)}><option value="">{t("select_input")}</option>{Object.entries(declarationFor(activeFlow?.nodes.find(node=>node.id===useTarget),catalog)?.inputs??{}).filter(([,input])=>input.accepts.includes(selected.format)).map(([port,input])=><option key={port} value={port}>{input.name??port}</option>)}</select>{useTarget&&usePort&&<small>{t("replaces_the_current_source_for_this_input")}</small>}<button disabled={locked||!useTarget||!usePort} onClick={()=>void useResult().catch(fail)}>{t("apply")}</button></details></div>
+            <div className="result-actions"><a href={client.exportUrl(selected.id)} download>{t("download_zip")}</a><details><summary>{t("use_in_a_node")}</summary><select aria-label={t("target_node")} value={useTarget} onChange={e=>{setUseTarget(e.target.value);setUsePort('')}}><option value="">{t("select_node")}</option>{activeFlow!.nodes.filter(node=>Object.values(declarationFor(node,catalog)?.inputs??{}).some(input=>input.accepts.includes(selected.format))).map(node=><option key={node.id} value={node.id}>{String(activeFlow!.nodes.indexOf(node)+1).padStart(2,'0')} {declarationFor(node,catalog)?.name}</option>)}</select><select aria-label={t("target_port")} value={usePort} onChange={e=>setUsePort(e.target.value)}><option value="">{t("select_input")}</option>{Object.entries(declarationFor(activeFlow?.nodes.find(node=>node.id===useTarget),catalog)?.inputs??{}).filter(([,input])=>input.accepts.includes(selected.format)).map(([port,input])=><option key={port} value={port}>{input.name??port}</option>)}</select>{resultPort?.cardinality === 'many' && !!resultTarget?.sources[usePort]?.length &&
+              <button disabled={locked} onClick={() => void useResult(true).catch(fail)}>{t('append_source')}</button>}
+              <button disabled={locked || !resultPort} onClick={() => void useResult(false).catch(fail)}>{t(resultTarget?.sources[usePort]?.length ? 'replace_sources' : 'apply')}</button></details></div>
             {extensions.resultActions?.map(action=><details key={action.id}><summary>{text(action.name)}</summary><ExtensionBoundary><action.component host={host} packages={[selected]}/></ExtensionBoundary></details>)}
             <details><summary>{t("use_in_another_project")}</summary><select aria-label={t("target_project")} value={adoptionTarget} disabled={adopting} onChange={e=>setAdoptionTarget(e.target.value)}><option value="">{t("select_project")}</option>{projects.filter(item=>item.id!==project.id).map(item=><option key={item.id} value={item.id}>{text(item.name)}</option>)}</select><button disabled={!adoptionTarget||adopting} onClick={()=>void adopt()}>{adopting?t("applying"):t("apply")}</button></details>
             <details><summary>{t("files")}</summary><ul>{selected.files.map(key=><li key={key}><a href={client.fileUrl(selected.id,key)} download>{key}</a></li>)}</ul></details>
@@ -1415,6 +1383,12 @@ export default function App() {
 
       </>}
     </main></div>
-    {workspace && WorkspaceEditor && <section className="editor-workspace-overlay" role="dialog" aria-modal="true" aria-label={text(workspace.editor.workspace?.title)}><ExtensionBoundary onReturn={closeWorkspace} key={workspace.context.projectId+workspace.context.nodeId+workspace.editor.installation_id}><WorkspaceEditor context={workspace.context} parameters={workspace.context.parameters} readOnly={locked} onClose={closeWorkspace} onDraftChange={()=>{workspaceDirty.current=true}} onChange={(parameters: Record<string, unknown>)=>{void workspace.context.update({parameters}).catch(fail)}} /></ExtensionBoundary></section>}
+    {workspace && WorkspaceEditor && <section className="editor-workspace-overlay" role="dialog" aria-modal="true" aria-label={text(workspace.editor.workspace?.title)}>
+      <ExtensionBoundary onReturn={closeWorkspace} key={workspace.context.projectId + workspace.context.nodeId + workspace.editor.installation_id}>
+        <WorkspaceEditor context={workspace.context} parameters={workspace.context.parameters} readOnly={locked}
+          onClose={closeWorkspace} onDraftChange={() => { workspaceDirty.current = true }}
+          onChange={(parameters: Record<string,unknown>) => { void workspace.context.update({parameters}).catch(fail) }}/>
+      </ExtensionBoundary>
+    </section>}
     </div>
 }

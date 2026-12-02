@@ -190,6 +190,8 @@ def validate(module):
             raise ValueError("node parameter declaration must be an object")
         if node.document_format is not None and (not isinstance(node.document_format, str) or not node.document_format):
             raise ValueError("node document format must be a nonempty format name")
+        if type(node.document_required) is not bool or (node.document_required and not node.document_format):
+            raise ValueError('required editor documents must declare a format')
         for name, port in node.inputs.items():
             if not isinstance(name, str) or not name or not isinstance(port, InputPort):
                 raise ValueError("invalid input port declaration")
@@ -208,7 +210,7 @@ def validate(module):
 
 
 def node_record(module, node):
-    return {"id": node.id, "module_id": module.id, "name": node.name, "inputs": {name: {"accepts": list(port.accepts), "cardinality": port.cardinality, "required": port.required, **({"name": port.name} if port.name else {})} for name, port in node.inputs.items()}, "outputs": {name: {"format": port.format, "cardinality": port.cardinality, **({"name": port.name} if port.name else {})} for name, port in node.outputs.items()}, "parameters": node.parameters, "tools": {name: {"id": slot.id, "name": slot.name} for name, slot in node.tools.items()}, **({"document_format": node.document_format} if node.document_format else {})}
+    return {"id": node.id, "module_id": module.id, "name": node.name, "inputs": {name: {"accepts": list(port.accepts), "cardinality": port.cardinality, "required": port.required, **({"name": port.name} if port.name else {})} for name, port in node.inputs.items()}, "outputs": {name: {"format": port.format, "cardinality": port.cardinality, **({"name": port.name} if port.name else {})} for name, port in node.outputs.items()}, "parameters": node.parameters, "tools": {name: {"id": slot.id, "name": slot.name} for name, slot in node.tools.items()}, **({"document_format": node.document_format, "document_required": node.document_required} if node.document_format else {})}
 
 
 def tool_record(module, tool):

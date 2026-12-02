@@ -10,7 +10,7 @@ export const register: ModuleEntry['register'] = ({ React }) => {
         const source = await host.createInput({
           format: 'example.note', entry: 'text', files: { text: new Blob(['hello']) },
         })
-        await host.addNode({ type: 'example.uppercase', parameters: {}, inputs: { note: [source.id] } })
+        await host.addNode({ type: 'example.uppercase', parameters: {}, sources: { note: [{ kind: 'package', id: source.id }] } })
         setMessage('Note added')
       } catch (error) { setMessage(String(error)) }
     }

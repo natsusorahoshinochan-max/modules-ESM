@@ -253,7 +253,7 @@ export function register({ React, i18n }) {
       if (pendingRead.current || host.readOnly || busy) return;
       setBusy(true); setError(''); setStatus('');
       try {
-        await context.update({delivery:{input:sequenceInput(text,{batch,name,json}),port:'file'},replaceConnections:['file']});
+        await context.update({delivery:{input:sequenceInput(text,{batch,name,json}),port:'file'}});
         setStatus(t("loaded"));
       } catch (failure) { setError(i18n.error(failure)); }
       finally { setBusy(false); }
@@ -289,7 +289,7 @@ export function register({ React, i18n }) {
         object.source?.name && h('p', null, object.source.name),
         object.positions && h('details', null, h('summary', null, t("position_mapping")), h('table',null,h('thead',null,h('tr',null,...[t("position"),t("chain"),t("original_number")].map(name=>h('th',{key:name},name)))),h('tbody',null,object.positions.map(p=>h('tr',{key:p.sequence_index},h('td',null,p.sequence_index),h('td',null,p.chain??'—'),h('td',null,p.author_number==null?'—':`${p.author_number}${p.insertion_code??''}`)))))))),
       h('button', {disabled:host.readOnly || !selected.length, onClick:async()=>{
-        try { await host.addNode({type:'workbench.export_sequences',inputs:{sequences:[pkg.id]},parameters:{objects:objects.filter(object=>selected.includes(object.id)).map(object=>object.id)}}); }
+        try { await host.addNode({type:'workbench.export_sequences',sources: { sequences: [{ kind: 'package', id: pkg.id }] },parameters:{objects:objects.filter(object=>selected.includes(object.id)).map(object=>object.id)}}); }
         catch(failure){setError(i18n.error(failure));}
       }}, t("export_fasta")), error && h('p', {role:'alert'}, error));
   }

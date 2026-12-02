@@ -1,15 +1,11 @@
 include uv.lock
-prune docs
-prune .local
-prune repositories
 global-exclude __pycache__ *.py[cod]
-include setup.py
 include webui/package.json webui/package-lock.json
 include webui/.npmrc
-include webui/tsconfig*.json
+include webui/tsconfig*.json webui/index.html webui/vite.config.ts
 recursive-include webui/src *.ts *.tsx *.css
-recursive-include webui/tests *.mjs
-recursive-include tests *.py
+include modules/sequence_edit/package.json modules/sequence_edit/package-lock.json modules/sequence_edit/build.mjs
+include modules/sequence_edit/ui/*.js
 include examples/external_module/pyproject.toml
 recursive-include examples/external_module/src *.py *.js *.md
 recursive-include examples/external_module/src/workbench_notes/sample *.txt

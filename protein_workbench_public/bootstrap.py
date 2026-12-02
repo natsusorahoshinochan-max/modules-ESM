@@ -4,13 +4,13 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from core.host import Workbench
-from protein_workbench_public.application_environment import application_storage_roots
+from protein_workbench_public.application_environment import application_data_root
 from protein_workbench_public.http.app import create_http_app
 
 
 def create_application(*, data_root: Path | None = None) -> FastAPI:
     """Initialize official declarations once; subsequent opens respect module choices."""
-    host = Workbench(data_root or application_storage_roots().data)
+    host = Workbench(data_root or application_data_root())
     if not host._records('application'):
         host.install('modules.sequence_io:module')
         host.install('modules.folding:module')

@@ -1,9 +1,9 @@
 """Protein Studio: independent editing of five aligned protein tracks."""
 from copy import deepcopy
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
-import random
 from uuid import uuid4
 
 from protein_workbench_public.module_api import InputPort, Interaction, Module, Node, Outcome, OutputPort
@@ -81,8 +81,8 @@ def _validate(document):
     expected = ''.join(row['residue'] or '_' for row in document['positions'])
     if document.get('sequence') != expected:
         raise ValueError('Display sequence must match the ordered edit positions')
-    if not isinstance(document.get('random_operations'), list):
-        raise ValueError('Edit document requires random operation records')
+    if document.keys() - {'id', 'positions', 'sequence', 'baseline', 'structures'}:
+        raise ValueError('Unrecognized protein editor fields')
     baseline = document.get('baseline')
     if baseline is not None:
         if not isinstance(baseline, dict) or set(baseline) - ids:
@@ -95,13 +95,6 @@ def _validate(document):
 
 def _initial(call):
     packages = call.inputs.get('source', ())
-    if 'document' in call.parameters:
-        if packages:
-            raise ValueError('Use the explicit source package without an inline document')
-        document = _validate(deepcopy(call.parameters['document']))
-        if document.get('structures'):
-            raise ValueError('Retained structure documents require a file-backed source package')
-        return document
     if packages:
         package = packages[0]
         if package.format == FORMAT:
@@ -134,11 +127,7 @@ def _initial(call):
             for key in ('sequence', 'coordinates', 'secondary_structure', 'sasa'):
                 tracks.setdefault(key, [None] * lengths[0])
             tracks.setdefault('function_annotations', [])
-            document = document_from_tracks(tracks, obj.get('positions'), object_id=obj['id'])
-            record = uuid4().hex
-            document['sources'] = [{'id': record, 'format': package.format, 'entry': record + '/' + package.entry,
-                                    'files': {key: record + '/' + key for key in package.files}}]
-            return document
+            return document_from_tracks(tracks, obj.get('positions'), object_id=obj['id'])
         sequence = _sequence_values(obj['sequence'])
         mapping = obj.get('positions')
         if mapping is not None and (len(mapping) != len(sequence) or [row.get('sequence_index') for row in mapping] != list(range(1, len(sequence) + 1))):
@@ -147,137 +136,45 @@ def _initial(call):
     else:
         sequence = _sequence_values(call.parameters.get('sequence'))
         rows = [_position(residue) for residue in sequence]
-    document = {'id': str(uuid4()), 'sequence': ''.join(row['residue'] or '_' for row in rows), 'positions': rows, 'random_operations': []}
-    if packages:
-        record = uuid4().hex
-        document['sources'] = [{'id': record, 'format': package.format, 'entry': record + '/' + package.entry,
-                                'files': {key: record + '/' + key for key in package.files}}]
+    document = {'id': str(uuid4()), 'sequence': ''.join(row['residue'] or '_' for row in rows), 'positions': rows}
     return _validate(document)
 
 
-def _selected(operation, rows):
-    selected = operation.get('positions')
-    if not isinstance(selected, list) or not selected or any(not isinstance(item, str) for item in selected) or len(set(selected)) != len(selected) or set(selected) - {row['id'] for row in rows}:
-        raise ValueError('Select current edit position identities')
-    return selected
-
-
-def _retain(document, operation):
-    track = operation.get('track')
-    if track not in TRACK_FIELDS:
-        raise ValueError('Choose one protein track to retain')
-    rows = document['positions']
-    indices = operation.get('indices')
-    if not isinstance(indices, list) or any(type(index) is not int or not 1 <= index <= len(rows) for index in indices) or len(set(indices)) != len(indices):
-        raise ValueError('Retain requires distinct one-based current positions')
-    names = operation.get('atoms')
-    if names is not None and (track != 'coordinates' or not isinstance(names, list) or not names or any(not isinstance(name, str) for name in names) or len(set(names)) != len(names)):
-        raise ValueError('Atom selection is available only for retained coordinates')
-    field = TRACK_FIELDS[track]
-    for index, row in enumerate(rows, 1):
-        if index not in indices:
-            row[field] = [] if field == 'function_annotations' else None
-        elif names is not None:
-            if not row['coordinates'] or set(names) - set(row['coordinates']):
-                raise ValueError(f'Target position {index} has no requested real atoms')
-            row['coordinates'] = {name: row['coordinates'][name] for name in names}
-
-
 def edit(call, runtime):
+    from .target_delivery import deliver
+
     document = establish_baseline(_initial(call))
-    if 'template_conditions' in call.parameters:
-        raise ValueError('Edit actual track values with update or retain operations')
-    if 'operation' in call.parameters and 'operations' in call.parameters:
-        raise ValueError('Choose one interactive operation or an ordered operation list')
-    operations = [call.parameters['operation']] if call.parameters.get('operation') else call.parameters.get('operations', [])
-    if not isinstance(operations, list) or any(not isinstance(item, dict) for item in operations):
-        raise ValueError('Editing operations must be an ordered list')
-    for original in operations:
-        operation = deepcopy(original)
-        rows = document['positions']
-        kind = operation.get('kind')
-        if kind == 'replace_rows':
-            replacement = operation.get('rows')
-            if not isinstance(replacement, list):
-                raise ValueError('Edited rows must be an ordered list')
-            old = {row['id']: row for row in rows}
-            candidate = []
-            for edited in replacement:
-                if not isinstance(edited, dict) or set(edited) != {'id', 'deleted', *TRACK_FIELDS.values()}:
-                    raise ValueError('Edited rows require identity, deletion state and five track values')
-                row = deepcopy(old.get(edited['id'], {}))
-                row.update(deepcopy(edited))
-                candidate.append(row)
-            if set(old) - {row['id'] for row in candidate}:
-                raise ValueError('Keep removed rows with their deletion state')
-            document['positions'] = candidate
-            continue
-        if kind == 'retain':
-            _retain(document, operation)
-            continue
-        if 'indices' in operation:
-            indices = operation.pop('indices')
-            if 'positions' in operation or not isinstance(indices, list) or not indices or any(type(index) is not int or not 1 <= index <= len(rows) for index in indices) or len(set(indices)) != len(indices):
-                raise ValueError('Current target indices must be distinct one-based positions')
-            operation['positions'] = [rows[index - 1]['id'] for index in indices]
-        if kind == 'insert':
-            index = operation.get('index')
-            if type(index) is not int or not 0 <= index <= len(rows):
-                raise ValueError('Insertion requires an existing zero-based gap index')
-            rows[index:index] = [_position(residue) for residue in _sequence_values(operation.get('sequence'))]
-        elif kind == 'random_insert':
-            seed, count, start, end = (operation.get(key) for key in ('seed', 'count', 'start', 'end'))
-            if any(type(value) is not int for value in (seed, count, start, end)) or not 0 <= start <= end <= len(rows) or not 0 <= count <= end - start + 1:
-                raise ValueError('Random insertion requires integer seed, count and an inclusive range of distinct current gaps')
-            alphabet = _sequence_values(operation.get('alphabet', '_'))
-            if not alphabet:
-                raise ValueError('Choose at least one insertion residue')
-            rng = random.Random(seed)
-            gaps = sorted(rng.sample(range(start, end + 1), count))
-            actual = []
-            for offset, gap in enumerate(gaps):
-                row = _position(rng.choice(alphabet))
-                rows.insert(gap + offset, row)
-                actual.append({'gap': gap, 'index': gap + offset, 'position': row['id'], 'residue': row['residue']})
-            document['random_operations'].append({'seed': seed, 'count': count, 'start': start, 'end': end, 'alphabet': alphabet, 'actual': actual})
-        elif kind in ('delete', 'restore', 'update'):
-            selected = _selected(operation, rows)
-            if kind in ('delete', 'restore'):
-                for row in rows:
-                    if row['id'] in selected:
-                        row['deleted'] = kind == 'delete'
-            else:
-                changes = operation.get('changes')
-                if not isinstance(changes, dict) or not changes or set(changes) - set(TRACK_FIELDS.values()):
-                    raise ValueError('Edit only sequence, coordinates, secondary structure, SASA or function annotations')
-                for row in rows:
-                    if row['id'] in selected:
-                        row['deleted'] = False
-                        row.update(deepcopy(changes))
-        elif kind == 'transform_coordinates':
-            from .structure_conditions import transform_current
-            transform_current(document, operation)
-        elif kind == 'reorder':
-            order = _selected(operation, rows)
-            if len(order) != len(rows):
-                raise ValueError('Reordering must name every current position exactly once')
-            by_id = {row['id']: row for row in rows}
-            document['positions'] = [by_id[key] for key in order]
-        else:
-            raise ValueError('Unknown protein edit operation')
-    document['sequence'] = ''.join(row['residue'] or '_' for row in document['positions'])
-    _validate(document)
+    if 'rows' in call.parameters:
+        if set(call.parameters) != {'rows'} or not call.inputs.get('source') or call.inputs['source'][0].format != FORMAT:
+            raise ValueError('Submit edited rows against their Studio document')
+        rows = call.parameters['rows']
+        if not isinstance(rows, list):
+            raise ValueError('Edited rows must be an ordered list')
+        original = {row['id']: row for row in document['positions']}
+        edited = []
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'id', 'deleted', *TRACK_FIELDS.values()} or not isinstance(row['id'], str):
+                raise ValueError('Edited rows require identity, deletion state and five track values')
+            edited.append({**original.get(row['id'], {}), **row})
+        if original.keys() - {row['id'] for row in edited}:
+            raise ValueError('Keep removed rows with their deletion state')
+        document['positions'] = edited
+        document['sequence'] = ''.join(row['residue'] or '_' for row in edited)
+        _validate(document)
+    elif set(call.parameters) - {'sequence', 'object', 'selection', 'regions', 'tracks', 'atoms'}:
+        raise ValueError('Unrecognized Studio input options')
     if runtime.cancelled:
         raise ValueError('Edit cancelled')
-    from .target_delivery import deliver
     return deliver(document, call, runtime)
 
 
 def execute(call, runtime):
-    if call.document is not None:
-        from dataclasses import replace
-        call = replace(call, inputs={'source': (call.document,)}, parameters={})
-    result = edit(call, runtime)
+    from .target_delivery import deliver, read_document
+
+    if call.document is None:
+        raise ValueError('Confirm the protein in Studio before running')
+    document = read_document(call.document)
+    result = deliver(document, replace(call, inputs={'source': (call.document,)}), runtime)
     return Outcome(outputs={name: [output] for name, output in result.outputs.items()})
 
 
@@ -287,7 +184,7 @@ def module():
     inputs = {'source': InputPort(('workbench.sequence', 'workbench.structure_set', 'workbench.prediction', 'workbench.structure_confidence', 'workbench.coordinates', 'workbench.esm3_generation', 'workbench.joint_generation', FORMAT), required=False, name={'zh-CN': '蛋白质输入', 'en': 'Protein input'}),
               'structures': InputPort(('workbench.structure_set', 'workbench.prediction'), required=False, name={'zh-CN': '参考三维结构', 'en': 'Reference 3D structure'})}
     return Module(id='workbench.sequence_edit', name={'zh-CN': 'Protein Studio', 'en': 'Protein Studio'}, ui=str(Path(__file__).with_name('ui.js')),
-                  nodes=(Node('workbench.edit_sequence', {'zh-CN': '编辑蛋白质', 'en': 'Edit protein'}, execute, inputs=inputs, document_format=FORMAT,
+                  nodes=(Node('workbench.edit_sequence', {'zh-CN': '编辑蛋白质', 'en': 'Edit protein'}, execute, inputs=inputs, document_format=FORMAT, document_required=True,
                               outputs={'edited': OutputPort(FORMAT, name={'zh-CN': '蛋白质', 'en': 'Protein'}), **{name: OutputPort(format, name=TRACK_NAMES[name]) for name, format in TRACK_FORMATS.items()}}),),
                   interactions=(Interaction('workbench.sequence_edit', edit, inputs),
                                 Interaction('workbench.sequence_structure', interaction, inputs)))

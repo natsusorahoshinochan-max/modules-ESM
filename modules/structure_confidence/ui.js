@@ -155,12 +155,12 @@ export function register({ React, i18n }) {
     async function add(prepare = false) {
       try {
         await host.addNode({ type: prepare ? 'workbench.prepare_structure_confidence' : 'workbench.evaluate_structure_confidence',
-          inputs: { structures: [pkg.id] }, parameters: { object, ...(!prepare && chosen.length ? { region: chosen.map(index => positions[index]) } : {}) },
+          sources: { structures: [{ kind: 'package', id: pkg.id }] }, parameters: { object, ...(!prepare && chosen.length ? { region: chosen.map(index => positions[index]) } : {}) },
           ...(!prepare ? { tools: { evaluator: 'workbench.simplefold.confidence' } } : {}) });
       } catch (failure) { setError(i18n.error(failure)); }
     }
     async function exportStructure() {
-      try { await host.addNode({ type: 'workbench.export_structure', inputs: { structures: [pkg.id] }, parameters: { object, format: exportFormat } }); }
+      try { await host.addNode({ type: 'workbench.export_structure', sources: { structures: [{ kind: 'package', id: pkg.id }] }, parameters: { object, format: exportFormat } }); }
       catch (failure) { setError(i18n.error(failure)); }
     }
     const selection = h('fieldset', null, h('legend', null, t("residue")),

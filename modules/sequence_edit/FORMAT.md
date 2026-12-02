@@ -83,12 +83,13 @@ Coordinate processing, comparison and export consume `coordinates`. The whole
 package is the lossless five-track save; a coordinate file preserves only its
 polymer and actual atoms.
 
-Original structure packages are copied under `structures` records with independent
-record `id`, selected `object`, `format`, retained `entry`, and `files` mapping
-original keys to retained keys. Other source packages use `sources` records. All
-necessary files, including original research files and other structure components,
-remain available after deletion of the source project. A downstream consumer needs
-only the current tracks and relevant explicit correspondence, not editor history.
+Studio retains each explicitly selected structure under a `structures` record
+with its own `id`, selected `object`, `format`, retained `entry` and `files`
+mapping. The retained manifest describes that object, its evaluations and the
+files they reference. Its complete coordinate file and original input file, when
+declared, preserve all structural components for viewing and local adoption.
+Sequence and generated track inputs contribute the selected values and position
+correspondence directly to the editable document.
 
 ## Inputs
 
@@ -117,7 +118,7 @@ secondary-structure records, including explicit nulls.
 
 Generated source objects expose portable `tracks`, independent of native atom37
 or tool-specific tensor layouts. Missing returned tracks start blank; supplied
-partial coordinates remain partial. Native source files are retained for reference.
+partial coordinates remain partial.
 
 ## Editing operations
 
@@ -125,8 +126,8 @@ partial coordinates remain partial. Native source files are retained for referen
 data. `document_file` and `view_file` use
 `host.readPreviewFile(id,"edited",key,{signal})`; a small coordinate-free display
 may return `document` inline. `editor.json` contains Studio-only display
-rows, one original five-track value map (`baseline`, keyed by row ID), deletion
-flags, and explicit random operation records; it is not the scientific entry.
+rows, one original five-track value map (`baseline`, keyed by row ID), and
+deletion flags; it is not the scientific entry.
 The baseline remains unchanged across accepted saves and reopens. Newly inserted
 rows have no baseline entry. No keystroke or cross-session undo history is stored.
 
@@ -135,43 +136,14 @@ and `function_annotations` (a list of labels), plus explicit correspondence and
 an optional boolean `deleted`. Deleted rows retain their values for restoration.
 Only live rows appear in `edited.json`, target mmCIF and the five track outputs.
 `document.sequence` renders blanks as `_`. Independent track selections belong to
-the UI session. Updates target only the supplied row IDs and fields:
-
-- `update`: `positions:[id,...]`, `changes` containing one or more of the five row
-  fields. Sequence, coordinate, secondary-structure or SASA clearing uses null;
-  annotation clearing uses an empty list. Updating a deleted row also restores it.
-- `insert`: zero-based gap `index` and `sequence` text or an array. Other tracks
-  start blank and new stable IDs are allocated.
-- `delete`: current editor `positions` IDs. Rows are marked deleted, with all values retained.
-- `restore`: current editor `positions` IDs. Remove the deletion flag without changing track values.
-- `replace_rows`: the final ordered editor rows, containing exactly `id`, `deleted`
-  and the five value fields. Original rows must remain present, including deleted
-  ones. Existing correspondence and baseline values come from the explicit source
-  package. Newly inserted IDs are allocated by Studio. This adopts local edits in
-  one interaction; it does not send a request for each keyboard event.
-- `reorder`: every current position ID exactly once. All row values move together.
-- `retain`: a public track name and one-based `indices`. Values outside these
-  positions are cleared. Optional `atoms` on the coordinate track retains only
-  those actual named atoms; missing requested atoms fail.
-- `transform_coordinates`: current position IDs, proper 3×3 `rotation` and a
-  three-value `translation`. It transforms current named atoms only.
-- `random_insert`: integer `seed`, `count`, inclusive current-gap `start`/`end` and
-  optional `alphabet` (default blank). Python `random.Random(seed)` samples distinct
-  gaps. Stable IDs are independent of RNG. The accepted actual inserted rows and
-  read-only operation record are reused; subsequent edits never resample them.
-
-An ordered `operations` list can replace one interactive `operation`. `update`,
-`delete`, `reorder` and transforms may address current one-based `indices` instead
-of IDs. A reusable recipe edits each incoming object's actual content, for example:
-
-```json
-{"selection":{"chains":["A"]},"operations":[
-  {"kind":"insert","index":11,"sequence":"__"},
-  {"kind":"delete","indices":[27]},
-  {"kind":"retain","track":"sequence","indices":[1,2,3,4,5]},
-  {"kind":"retain","track":"coordinates","indices":[1,2,3,4,5,31,32,33,34,35,36],"atoms":["N","CA","C"]}
-]}
-```
+the UI session. Done submits the final ordered `rows` against the loaded preview. Each row
+contains exactly its stable `id`, boolean `deleted` state and five track values.
+Original rows remain available, including deleted ones. Studio assigns IDs to
+inserted rows. The module keeps existing correspondence and baseline values from
+the source package. Selection, manual insertion, deletion, restoration, track
+changes and coordinate transforms take place in the editor. The sequence context
+menu moves selected positions one place left or right with all five tracks and
+their correspondence.
 
 Annotation labels stay attached to stable rows through insertion, deletion and
 reorder. Export recomputes inclusive contiguous intervals; discontinuous labels
@@ -182,25 +154,25 @@ become separate intervals rather than covering unselected new rows.
 The optional `structures` input accepts structure-set and prediction packages.
 `workbench.sequence_structure` selects
 `structure:{input:"structures",object:"id"}` or
-`structure:{retained:"record-id"}`. `adopt_structure` takes explicit
+`structure:{retained:"record-id"}`. To adopt values, provide an explicit
 `mapping:[{edit_position,position}]` and `tracks` selecting `coordinates` and/or
 `residue`. A real position identifies chain, author number and insertion code,
 optionally model and component name. Only selected row values are replaced;
 other tracks keep their current values. Selecting retained records reuses their
-files. Coordinate transforms also work through this interaction.
+files.
 
 The loaded preview is retained through the generic host reference
 `{interaction:id,output:"edited"}`. Direct edits and undo/redo use local document
-snapshots. Done submits `replace_rows` against that source, validates the effective
+snapshots. Done submits the edited rows against that source, validates the effective
 protein and receives the final package as the node's `document`, preserving source
 bindings and connections. Failure leaves the local document available for retry.
-Reopening loads this accepted document. A run emits its current contents without
-replaying old operations onto newly delivered upstream data. Use **载入输入** to
-explicitly load a delivered upstream package or start from sequence text; Done
-accepts that new result and Cancel keeps the previous document. Recipe-only nodes
-without an accepted document execute their parameters against the input as usual. Session files are released through host preview
-cancellation after use. Normal manual project saving persists accepted workflow
-and layout changes.
+Reopening loads this accepted document. Executing **Edit protein** emits only
+this user-confirmed document (without replaying edits onto new upstream data);
+unconfirmed nodes require editing and confirmation in Studio before running. Use
+**Load input** to explicitly load a delivered upstream package or start from
+sequence text; Done accepts that new result and Cancel keeps the previous
+document. Session files are released through host preview cancellation after use.
+Normal manual project saving persists accepted workflow and layout changes.
 
 ## Browser implementation
 

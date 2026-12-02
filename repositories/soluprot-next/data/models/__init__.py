@@ -1,2 +1,0 @@
-"""Exported SoluProt model artifacts."""
-

@@ -1,8 +1,10 @@
 # Existing metric analysis
 
-Install `modules.metric_analysis:module`. Add **Existing metric analysis**, bind
-explicit delivered packages on `metrics`, and choose **Inspect existing metrics**
-in the node editor. The input may contain several packages. Choose the displayed
+Install `modules.metric_analysis:module`. Add **Analyze metrics** (or click
+**Add metric analysis node** from a result viewer). Connect the desired outputs
+or fix delivered packages on `metrics`. Select a delivered sample for each
+connected source in the editor and choose **Read metrics**. Samples are local to
+editing. The input may contain several packages. Choose the displayed
 object/context, reference, existing evaluation or generation method, metric and
 stochastic sample. For a positional metric, select individual actual chain,
 author-number and insertion-code checkboxes; chain controls narrow the displayed
@@ -46,23 +48,40 @@ scientific tools or generate missing metric values.
 
 ## Parameters and inspection
 
-`selections` is a nonempty ordered array. Each entry has `input` (zero-based index
-in the explicit `metrics` port package list), the complete selector returned by
-`workbench.inspect_metrics`, and optional `region` (nonempty unique actual
-`{chain, author_number, insertion_code}` positions). The interaction's selectors
-use these concrete source-specific fields:
+`selections` is a nonempty ordered array. The module provides two selection modes.
+
+- **Comparisons**. Choose a metric across matching candidates. Each rule records
+  `mode: "comparisons"`, the metric name, full method descriptor, comparison
+  region for both subject and reference, unit, meaning and reference policy.
+  `reference: {"kind":"current"}` uses the unique reference among the matching
+  comparisons supplied in this run. A changed reference or candidate can have
+  a newly allocated ID. `{"kind":"fixed","id":"…"}` selects one specific
+  reference object across those comparisons. The analysis produces one record
+  per matching candidate in input order. Zero matches, ambiguity between
+  matching references, repeated candidate/reference comparisons, and
+  unavailable selected values stop the operation. Inspection evaluates the
+  same rules on the chosen samples and displays any ambiguities.
+- **Exact result**. Each entry contains `mode: "exact"`, `input` (zero-based
+  position in the ordered input packages) and `selector`. An optional `region`
+  lists unique actual `{chain, author_number, insertion_code}` positions for a
+  positional metric. Use a fixed package input to read its exact original
+  record on repeated runs.
+
+The exact selector contains the source-specific fields returned by inspection.
 
 - Evaluation scalars and independent confidence: `object`, `origin: "evaluation"`,
-  `evaluation` (array index), `metric`.
-- Natural prediction confidence: `object`, `origin: "generation"`, `metric`.
-- Comparison: `object` (subject), `origin: "comparison"`, `metric`; the reference
+  `evaluation` (assigned evaluation ID), `metric`.
+- Natural prediction confidence: `object`, `origin: "generation"`, `entry` (the assigned result entry key), actual `tool` and `metric`.
+- Comparison: `object` (subject), `origin: "comparison"`, `comparison` (assigned comparison ID), `metric`; the reference
   comes from the explicitly chosen comparison package.
 - Sequence/backbone: `objects` (the complete original `object_ids` list),
   `origin: "sequence_backbone"`, `evaluation`, `sample`, `metric`.
+- Native generation, native design and saved analysis selectors follow the same
+  explicit source-field pattern detailed in the format sections below.
 
 The editor manages these selectors internally. It displays descriptive labels,
 actual methods, regions and sample numbers. `workbench.inspect_metrics` accepts
-only the explicitly supplied packages and returns choices with actual positions,
+the explicitly selected samples and returns exact choices and comparison rules with actual positions,
 unit and meaning. A candidate whose necessary values or correspondence cannot be
 read remains listed with `unavailable` containing the specific reason; unrelated
 valid candidates remain selectable. Existing unavailable selections can be removed
@@ -75,15 +94,10 @@ released after display data is read.
 
 ## Result: workbench.metric_analysis
 
-The JSON entry contains `sources` and ordered `analyses`. All original input
-files are copied unchanged. Each `sources` entry records the original `format`,
-original entry key `entry`, and `files` mapping every original package file key
-to its actual key in this analysis package. Resolve source-manifest references
-and copied object/reference descriptions through that source's file map.
+The JSON entry contains ordered `analyses`. Each analysis contains:
 
-Each analysis contains:
-
-- `source`: index into `sources`; `selection`: the exact source selector.
+- `id` identifies the saved statistic record. `selection` identifies the source metric.
+- `files` maps the object and reference's declared attachment keys to this package's files. Repeated analyses retain only their own attachments; reading a reference uses its record's map directly.
 - `object`: original object description, or `{members, label}` for the complete
   explicitly evaluated sequence/backbone context. `members` retains the actual
   original sequence objects. `reference` retains the evaluation reference or null.
@@ -95,14 +109,12 @@ Each analysis contains:
 - `method: "arithmetic mean, minimum, maximum of existing values"` and
   `statistics: {count, mean, minimum, maximum}`. Mean/minimum/maximum retain the
   source metric's unit; count is the number of selected existing values.
-- Backbone analyses additionally retain explicit `sample` and original sequence,
-  coordinate/design/region masks in `context`.
+- Independent evaluations retain their effective tool settings in `context`. Backbone analyses also retain `sample`, the actual sequence-to-reference bindings, tool positions, seed and coordinate/design/region masks.
 
 `modules.metric_analysis.formats.read_analysis(package)` is a standard-library
 standalone consumer. It reads declared result/source files through the public
-Package interface. Saved and adopted packages retain every source structure,
-evaluation, generation record and research file. They remain independently
-readable after the source project and producer modules are removed. The module
+Package interface. The result must remain readable after adoption, deletion of
+the source project, and removal of the producer module. The module
 viewer shows actual methods, reference, scope, statistics and input values;
 ordinary host save, ZIP export and adoption operations handle all files.
 
@@ -127,8 +139,7 @@ SDK `decode_structure` only decodes one structure and `compute_tm` preserves tha
 single batch axis. This declared axis is decoded after exact shape validation.
 Other non-scalar pTM shapes stop. Other native metrics are listed as unavailable
 for scalar analysis with an explicit axis-aware-analysis reason; no native array
-is implicitly averaged or assigned to a member chain. Source native files remain
-unchanged and copied into saved analysis results.
+is implicitly averaged or assigned to a member chain. Native files required to interpret the selected value keep their original bytes.
 
 For native ProteinMPNN designs, selector origin is `native_design`. Each scalar
 belongs to the whole generated sample with all original chains, explicit backbone
@@ -138,10 +149,10 @@ checks the selected scalar's required original sample and mask correspondence an
 never attributes the design score to a chain extracted from that sample.
 
 Saved analysis statistics use selector origin `analysis`, the exact `analysis`
-array index, and metric `<original metric>.<statistic>`. Each choice retains the
+record ID, and metric `<original metric>.<statistic>`. Each choice retains the
 original object/context and reference. Its region is the explicitly analyzed
 region; `source_method` records the actual analysis method/statistic and separately
-preserves the original method, source region and selection. Count uses count units;
+preserves the original method and source region. Count uses count units;
 mean/minimum/maximum retain original units. Multiple analyses of an object remain
 separate choices. To filter them, bind the original candidate package to
 `candidates` and this saved analysis package to `evaluations`.

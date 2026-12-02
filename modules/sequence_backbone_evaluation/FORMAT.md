@@ -1,7 +1,7 @@
 # Independent sequence / backbone evaluation
 
 Install `modules.sequence_backbone_evaluation:module` and add **Evaluate sequence
-against backbone**. The node takes exactly one `sequences` package
+fit**. The node takes exactly one `sequences` package
 (`workbench.sequence`, `workbench.proteinmpnn_design`, or
 `workbench.sequence_backbone_evaluation`) and one `reference` package
 (`workbench.structure_set`, `workbench.prediction`, or
@@ -36,33 +36,25 @@ ProteinMPNN module settings. This task voluntarily reuses
 `modules.proteinmpnn.contract.MPNNRequest/MPNNResult` and
 `modules.structure_io.parse`; its Python installation dependency is the
 `protein-workbench` distribution containing those public APIs and its pinned
-gemmi dependency. React 19 is supplied through the public host interface.
-Tool parameters and supported full-backbone input limits are maintained in the
-[ProteinMPNN public call](../proteinmpnn/TOOL.md#public-reusable-call).
-`seed=0` selects a random actual seed; positive seeds pass directly. Native scoring
-repeats use `num_seq_per_target` and exact `batch_size` divisibility. Sampling
-controls such as temperature affect design, while score mode performs only the
-native forward evaluation. This task makes one complete-context score request;
-it adds no prediction, generation or retry step.
+Gemmi dependency. React 19 is supplied through the public host interface.
+Tool parameters, sampling/scoring mode controls (`seed`, `num_seq_per_target`,
+`batch_size`) and supported full-backbone input limits are maintained in the
+[ProteinMPNN public call](../proteinmpnn/TOOL.md#public-reusable-call). This task
+makes one complete-context score request with no prediction, generation or retry step.
 
 ## Result files
 
 The `evaluation` port delivers `workbench.sequence_backbone_evaluation`. Its JSON
-entry preserves the source sequence document and all original objects, including
-existing natural design scores and generation relationships, and appends a record
-to `evaluations`. Every source package file remains with its original file key.
-The new entry has a fresh file key, so the original manifest also remains intact.
-Every reference package file is copied under a fresh explicit prefix, with
-`reference_manifest: {file, files}` recording the original-entry key and the
-complete original-key → output-key map. That source manifest and
-`reference.original_object` retain their original file keys; resolve them through
-this map. `reference.structure.file` already points to the copied output key.
-The complete structure and original research files remain available when a region
-is selected.
+entry contains the sequence objects used by the explicit chain bindings, their
+existing design scores and the coordinate files for their design backbones.
+Previous evaluations whose complete set of sequence objects is included retain
+their score records and reference structures. Each evaluation names its own
+reference ID, optional label and `reference.structure: {file,format}`. Region
+selection preserves the complete reference coordinates used for scoring.
 
 An independent record contains:
 
-- `origin: "independent_sequence_backbone"`, evaluated `object_ids`, the selected
+- An independent `id`, `origin: "independent_sequence_backbone"`, evaluated `object_ids`, the selected
   `reference` object, complete `bindings`, and full reference `positions`.
 - Each reference position is `{chain, author_number, insertion_code,
   tool_position}`. Tool positions are consecutive 1-based indices within each

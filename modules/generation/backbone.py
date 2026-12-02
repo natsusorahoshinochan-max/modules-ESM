@@ -10,16 +10,6 @@ from protein_workbench_public.module_api import Delivery, Outcome
 from modules.proteinmpnn.contract import MPNNRequest, MPNNResult
 
 
-def _copy_files(package, runtime, files, skip=None):
-    for key in package.files:
-        if key == skip:
-            continue
-        destination = runtime.workdir / uuid4().hex
-        with package.open(key) as source, destination.open('wb') as target:
-            shutil.copyfileobj(source, target)
-        files[key] = destination.name
-
-
 def _objects(result, source):
     if not isinstance(result, MPNNResult) or not result.samples or not result.positions:
         raise ValueError('ProteinMPNN tool must return actual samples and residue correspondence')
@@ -49,7 +39,7 @@ def _objects(result, source):
             if not isinstance(values, dict) or set(values) != set(by_chain) or any(not isinstance(values[chain], list) or len(values[chain]) != len(rows) or any(type(value) not in (int, float) or not math.isfinite(value) for value in values[chain]) for chain, rows in by_chain.items()):
                 raise ValueError(f'Tool must return complete numeric {name} values')
         obj = {'id': uuid4().hex,
-               'chains': deepcopy(chains), 'positions': deepcopy(result.positions), 'backbone': deepcopy(source),
+               'chains': deepcopy(chains), 'positions': deepcopy(result.positions), 'backbone': {'id': source['id'], 'structure': deepcopy(source['structure'])},
                'design': deepcopy(sample), 'tool': {'actual_seed': result.actual_seed, 'parameters': deepcopy(result.parameters)}}
         if 'label' in source:
             obj['label'] = source['label']
@@ -94,9 +84,11 @@ def execute(call, runtime):
             objects = document['objects']
             if document['batch']['completed'] != completed:
                 raise ValueError('Partial output and continuation progress disagree')
-            _copy_files(previous[0], runtime, files, skip=previous[0].entry)
-    if not files:
-        _copy_files(package, runtime, files)
+            for key in {obj['backbone']['structure']['file'] for obj in objects}:
+                destination = runtime.workdir / uuid4().hex
+                with previous[0].open(key) as reader, destination.open('wb') as writer:
+                    shutil.copyfileobj(reader, writer)
+                files[key] = destination.name
     status, diagnostics = 'succeeded', ()
     for index in range(completed, len(sources)):
         if runtime.cancelled:
@@ -117,6 +109,7 @@ def execute(call, runtime):
                 status = 'cancelled'
                 break
             generated = _objects(result, source)
+            files.setdefault(key, path.name)
             objects.extend(generated)
             completed += 1
             runtime.progress(f'Completed {completed} of {len(sources)} backbone design requests')

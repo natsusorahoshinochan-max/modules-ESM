@@ -1,4 +1,5 @@
 """Public structure reading, selection, extraction, conversion and coordinates."""
+from bisect import bisect_left, bisect_right
 import json
 import math
 from pathlib import Path
@@ -6,6 +7,7 @@ from shutil import copyfileobj
 from uuid import uuid4
 
 import gemmi
+from .attachments import object_file_keys
 from protein_workbench_public.module_api import Delivery, InputPort, Module, Node, Outcome, OutputPort
 
 
@@ -200,14 +202,87 @@ def validate_coordinate_file(obj, content):
             raise ValueError('Coordinate file must contain exactly the current track values and current position numbering')
 
 
-def existing_tracks(source, object_id, selected_positions):
-    """Read supplied tracks and file secondary-structure records; never calculate."""
-    _, obj, structure = _read_object(source, object_id)
-    result = [{'secondary_structure': None, 'sasa': None, 'function_annotations': []} for _ in selected_positions]
-    available = positions(structure)
-    def identity(row):
-        return (row['chain'], row['author_number'], row.get('insertion_code', ''))
-    ordered = [identity(row) for row in available]
+def _residue_key(row):
+    return (row['chain'], row['author_number'], row['insertion_code'])
+
+
+def _supplied_tracks(obj):
+    tracks = obj.get('tracks', {})
+    names = ('secondary_structure', 'sasa', 'function_annotations')
+    if not any(name in tracks for name in names):
+        return {}, {}
+    correspondence = obj.get('positions')
+    if not isinstance(correspondence, list) or not correspondence:
+        raise ValueError('Supplied tracks require explicit residue positions')
+    mapped = {}
+    for index, row in enumerate(correspondence):
+        if not isinstance(row, dict) or not {'chain', 'author_number', 'insertion_code'} <= set(row):
+            raise ValueError('Supplied tracks require chain, author number and insertion code correspondence')
+        key = _residue_key(row)
+        if key in mapped:
+            raise ValueError('Supplied track residue correspondence is ambiguous')
+        mapped[key] = index
+    for name in names[:2]:
+        if name in tracks and (not isinstance(tracks[name], list) or len(tracks[name]) != len(correspondence)):
+            raise ValueError(f'Supplied {name} must cover its declared residue positions')
+    annotations = tracks.get('function_annotations', [])
+    if not isinstance(annotations, list) or any(not isinstance(a, dict) or set(a) != {'label', 'start', 'end'} or not isinstance(a['label'], str) or not a['label'].strip() or type(a['start']) is not int or type(a['end']) is not int or not 1 <= a['start'] <= a['end'] <= len(correspondence) for a in annotations):
+        raise ValueError('Supplied annotations require labels and inclusive declared position intervals')
+    return {name: tracks[name] for name in names if name in tracks}, mapped
+
+
+def structure_track_fields(obj, *, retained=None, coordinate_track=False):
+    """Project explicit position tracks onto an entire structure or a residue subset."""
+    fields = {}
+    rows = obj.get('positions')
+    mapping = obj.get('native_positions')
+    if coordinate_track:
+        # Studio's coordinate file numbers current positions on A. Source author
+        # positions and Studio row IDs remain available in original_position.
+        mapping = [{'sequence_index': row['sequence_index'], 'original_position': row,
+                    'position': {'chain': 'A', 'author_number': row['sequence_index'], 'insertion_code': ''}}
+                   for row in rows]
+        rows = [{**r['position'], 'sequence_index': r['sequence_index'],
+                 **({'id': r['original_position']['id']} if 'id' in r['original_position'] else {})} for r in mapping]
+    if mapping is not None:
+        fields['native_positions'] = [r for r in mapping if retained is None or _residue_key(r['position']) in retained]
+    tracks, _ = _supplied_tracks(obj)
+    if retained is None:
+        if rows is not None:
+            fields['positions'] = rows
+        if 'sequence' in obj:
+            fields['sequence'] = obj['sequence']
+        if tracks:
+            fields['tracks'] = tracks
+        return fields
+    if not rows:
+        return fields
+    indices = [i for i, row in enumerate(rows) if {'chain', 'author_number', 'insertion_code'} <= row.keys()
+               and _residue_key(row) in retained]
+    if not indices:
+        return fields
+    fields['positions'] = [{**rows[i], **({'sequence_index': j} if 'sequence_index' in rows[i] else {})}
+                           for j, i in enumerate(indices, 1)]
+    if 'sequence' in obj and len(obj['sequence']) == len(rows) and len(indices) == len(retained):
+        fields['sequence'] = ''.join(obj['sequence'][i] for i in indices)
+    projected = {name: [tracks[name][i] for i in indices] for name in ('secondary_structure', 'sasa') if name in tracks}
+    if 'function_annotations' in tracks:
+        annotations = []
+        for interval in tracks['function_annotations']:
+            start = bisect_left(indices, interval['start'] - 1)
+            end = bisect_right(indices, interval['end'] - 1)
+            if start < end:
+                annotations.append({'label': interval['label'], 'start': start + 1, 'end': end})
+        projected['function_annotations'] = annotations
+    if projected:
+        fields['tracks'] = projected
+    return fields
+
+
+def _file_secondary_structure(structure):
+    records = {}
+    ordered = [(chain.name, residue.seqid.num, residue.seqid.icode.strip())
+               for model in structure for chain in model for residue in chain]
     ranges = []
     for helix in structure.helices:
         # PDB helix classes 1, 3 and 5 have exact DSSP8 counterparts.
@@ -222,35 +297,23 @@ def existing_tracks(source, object_id, selected_positions):
         if a not in ordered or b not in ordered:
             continue
         covered = set(ordered[ordered.index(a):ordered.index(b) + 1])
-        for row, output in zip(selected_positions, result):
-            if identity(row) in covered:
-                output['secondary_structure'] = value
-    tracks = obj.get('tracks', {})
-    names = ('secondary_structure', 'sasa', 'function_annotations')
-    if not any(name in tracks for name in names):
-        return result
-    correspondence = obj.get('positions')
-    if not isinstance(correspondence, list) or not correspondence:
-        raise ValueError('Supplied tracks require explicit residue positions')
-    mapped = {}
-    for index, row in enumerate(correspondence):
-        if not isinstance(row, dict) or not {'chain', 'author_number', 'insertion_code'} <= set(row):
-            raise ValueError('Supplied tracks require chain, author number and insertion code correspondence')
-        key = identity(row)
-        if key in mapped:
-            raise ValueError('Supplied track residue correspondence is ambiguous')
-        mapped[key] = index
-    for name in names[:2]:
-        if name in tracks and (not isinstance(tracks[name], list) or len(tracks[name]) != len(correspondence)):
-            raise ValueError(f'Supplied {name} must cover its declared residue positions')
+        records.update(dict.fromkeys(covered, value))
+    return records
+
+
+def existing_tracks(source, object_id, selected_positions):
+    """Read supplied tracks and file secondary-structure records; never calculate."""
+    _, obj, structure = _read_object(source, object_id)
+    secondary = _file_secondary_structure(structure)
+    result = [{'secondary_structure': secondary.get(_residue_key(row)), 'sasa': None, 'function_annotations': []}
+              for row in selected_positions]
+    tracks, mapped = _supplied_tracks(obj)
     annotations = tracks.get('function_annotations', [])
-    if not isinstance(annotations, list) or any(not isinstance(a, dict) or set(a) != {'label', 'start', 'end'} or not isinstance(a['label'], str) or not a['label'].strip() or type(a['start']) is not int or type(a['end']) is not int or not 1 <= a['start'] <= a['end'] <= len(correspondence) for a in annotations):
-        raise ValueError('Supplied annotations require labels and inclusive declared position intervals')
     for row, output in zip(selected_positions, result):
-        index = mapped.get(identity(row))
+        index = mapped.get(_residue_key(row))
         if index is None:
             continue
-        for name in names[:2]:
+        for name in ('secondary_structure', 'sasa'):
             if name in tracks:
                 output[name] = tracks[name][index]
         output['function_annotations'] = list(dict.fromkeys(a['label'] for a in annotations if a['start'] <= index + 1 <= a['end']))
@@ -485,6 +548,8 @@ def _process(call, runtime, operation):
     source = call.inputs['structures'][0]
     document, obj, structure = _read_object(source, call.parameters.get('object'))
     selection = call.parameters.get('atoms') if operation == 'export' else call.parameters.get('selection')
+    fragment = operation == 'extract' or (operation == 'export' and selection is not None)
+    file_secondary = _file_secondary_structure(structure) if fragment and (structure.helices or structure.sheets) else {}
     if operation == 'export':
         if selection is not None:
             structure = extract(structure, {'atoms': selection})
@@ -499,35 +564,68 @@ def _process(call, runtime, operation):
     folder = runtime.workdir / uuid4().hex
     folder.mkdir()
     files = {}
-    # Preserve declared original research files and existing calculation records.
-    for index, key in enumerate(source.files):
-        destination = folder / f'preserved-{index}'
-        with source.open(key) as reader, destination.open('wb') as writer:
-            copyfileobj(reader, writer)
-        files[key] = str(destination.relative_to(runtime.workdir))
-    source_manifest_key = 'source-manifest-' + uuid4().hex + '.json'
-    files[source_manifest_key] = files[source.entry]
     prefix = 'export-' + uuid4().hex
     key = prefix + ('.pdb' if encoding == 'pdb' else '.cif')
     view = prefix + '.atoms.json'
     exported = {name: obj[name] for name in ('label', 'source') if name in obj}
-    exported.update({'id': uuid4().hex, 'structure': {'file': key, 'format': encoding}, 'atoms': view,
-                     'source_manifest': {'file': source_manifest_key, 'format': source.format}})
-    if operation == 'export':
-        exported['selection'] = {'source_object': obj['id'], 'atoms': selection if selection is not None else 'all'}
-    else:
-        exported['operation'] = {'kind': operation, 'selection': selection if selection is not None else 'all',
-                                 **({key: call.parameters[key] for key in ('rotation', 'translation')} if operation == 'transform' else {})}
-    exported['source_object'] = obj
-    note = 'Original calculation parameters, when present in the source package, belong to the source object. Exported selection was not recalculated.\n'
-    for name, data in ((key, content), (view, json.dumps(atoms(parse(content, encoding))).encode()),
-                       ('manifest.json', json.dumps({'objects': [exported], **({'tool': document['tool']} if 'tool' in document else {})}).encode()),
-                       ('export-notes.txt', note.encode())):
-        (folder / name).write_bytes(data)
+    exported.update({'id': uuid4().hex, 'structure': {'file': key, 'format': encoding}, 'atoms': view})
+    if 'source' not in exported:
+        exported['source'] = {'object': obj['id'], **obj['structure']}
+    exported['operation'] = {'kind': operation, 'input': obj['id'], 'selection': selection if selection is not None else 'all'}
+    if operation == 'transform':
+        exported['operation'].update({k: call.parameters[k] for k in ('rotation', 'translation')})
+
+    retained = None
+    if fragment:
+        retained = {(chain.name, residue.seqid.num, residue.seqid.icode.strip())
+                    for model in structure for chain in model for residue in chain}
+    exported.update(structure_track_fields(obj, retained=retained, coordinate_track=source.format == 'workbench.coordinates'))
+    if file_secondary:
+        # Extracting a fragment can remove a helix/sheet endpoint from the file.
+        # Carry its previously recorded assignment for surviving residues.
+        tracks = exported.setdefault('tracks', {})
+        rows = exported.setdefault('positions', [])
+        covered = {_residue_key(row) for row in rows}
+        tracks.setdefault('secondary_structure', [file_secondary.get(_residue_key(row)) for row in rows])
+        for residue in positions(structure):
+            identity = _residue_key(residue)
+            if identity not in covered and identity in file_secondary:
+                rows.append({key: residue[key] for key in ('chain', 'author_number', 'insertion_code')})
+                tracks['secondary_structure'].append(file_secondary[identity])
+                if 'sasa' in tracks:
+                    tracks['sasa'].append(None)
+                covered.add(identity)
+        if not rows:
+            exported.pop('positions')
+            exported.pop('tracks')
+
+    calculations = list(obj.get('source_calculations', ()))
+    evaluations = [e for e in document.get('evaluations', ()) if e['object_id'] == obj['id']]
+    if evaluations or any(k in obj for k in ('confidence', 'supplementary', 'native')) or source.format == 'workbench.prediction':
+        calculation = {k: obj[k] for k in ('id', 'structure', 'sequence', 'input', 'native_positions',
+                                            'confidence', 'native', 'supplementary', 'tool') if k in obj}
+        if 'tool' in document:
+            calculation['tool'] = {**document['tool'], **obj.get('tool', {})}
+        if evaluations:
+            calculation['evaluations'] = evaluations
+        calculations.append(calculation)
+    if calculations:
+        exported['source_calculations'] = calculations
+
+    for index, attachment in enumerate(sorted(object_file_keys(exported) - {key, view})):
+        destination = folder / f'attachment-{index}'
+        with source.open(attachment) as reader, destination.open('wb') as writer:
+            copyfileobj(reader, writer)
+        files[attachment] = str(destination.relative_to(runtime.workdir))
+    manifest = prefix + '.json'
+    data = {'objects': [exported]}
+    for name, payload in ((key, content), (view, json.dumps(atoms(parse(content, encoding))).encode()),
+                          (manifest, json.dumps(data, allow_nan=False).encode())):
+        (folder / name).write_bytes(payload)
         files[name] = str((folder / name).relative_to(runtime.workdir))
     if runtime.cancelled:
         return Outcome(status='cancelled')
-    return Outcome(outputs={'structures': [Delivery('workbench.structure_set', 'manifest.json', files)]})
+    return Outcome(outputs={'structures': [Delivery('workbench.structure_set', manifest, files)]})
 
 
 def module():
