@@ -10,7 +10,7 @@ Configure existing resources in the application's module settings. The module do
 | --- | --- |
 | `protein_sol_source` | Existing official October 2017 script directory, including the wrapper, six Perl/data companion files and `ss_propensities.txt` |
 | `bash`, `perl` | Existing interpreter executables; Perl is also needed for SoluProt full's TMHMM launcher |
-| `soluprot_source` | Installed maintained SoluProt port root containing `soluprot_core` and `feature_scripts` |
+| `soluprot_source` | Root of the separately supplied SoluProt port containing `soluprot_core` and `feature_scripts` |
 | `soluprot_python` | Existing Python with the port's Biopython, NumPy, pandas and tqdm dependencies |
 | `usearch` | Existing USEARCH executable for SoluProt |
 | `tmhmm` | Existing platform-supported TMHMM executable for SoluProt full |
@@ -21,11 +21,11 @@ Configure existing resources in the application's module settings. The module do
 
 ### SoluProt full and no-TM
 
-The maintained [SoluProt port](../../repositories/soluprot-next/README.md) provides two distinct tools. Full calls TMHMM and uses `grad_clf_v1_tc`; no-TM passes `--no_tmhmm` and uses `grad_clf_v1_tc_notmhmm`. Select each tool and its corresponding model explicitly. Failure stops the operation.
+The maintained SoluProt port provides two distinct tools. Full calls TMHMM and uses `grad_clf_v1_tc`; no-TM passes `--no_tmhmm` and uses `grad_clf_v1_tc_notmhmm`. Select each tool and its corresponding model explicitly. Failure stops the operation.
 
-The actual [`cli.py`](../../repositories/soluprot-next/soluprot_core/cli.py) controls the invocation: FASTA, CSV, scratch directory, model, USEARCH and reference database are passed explicitly. `threads` is a positive integer translated to `--no_proc`, default **1** from `build_parser()`. `--check_unknown` is always enabled because the task requires evaluation of the selected unchanged canonical sequence. The minimum is **20 residues**, from [`features.py`](../../repositories/soluprot-next/soluprot_core/features.py).
+The actual `soluprot_core/cli.py` controls the invocation: FASTA, CSV, scratch directory, model, USEARCH and reference database are passed explicitly. `threads` is a positive integer translated to `--no_proc`, default **1** from `build_parser()`. `--check_unknown` is always enabled because the task requires evaluation of the selected unchanged canonical sequence. The minimum is **20 residues**, from `soluprot_core/features.py`.
 
-`soluble_probability` is the model probability, on **0–1**, of soluble expression in *Escherichia coli*. The CLI's output `soluble` column already uses the model metadata's `soluble_class`/`classes` mapping in [`model.py`](../../repositories/soluprot-next/soluprot_core/model.py). The Adapter preserves this value and records the actual mapping. The maintained port rounds its result to four decimal places in `Predictor.predict`.
+`soluble_probability` is the model probability, on **0–1**, of soluble expression in *Escherichia coli*. The CLI's output `soluble` column already uses the model metadata's `soluble_class`/`classes` mapping in `soluprot_core/model.py`. The Adapter preserves this value and records the actual mapping. The maintained port rounds its result to four decimal places in `Predictor.predict`.
 
 ### Protein-Sol
 
